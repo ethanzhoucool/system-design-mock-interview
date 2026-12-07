@@ -904,10 +904,10 @@ let speaking = false, speakToken = 0;
 // Each interviewer has their own voice: the first one installed from their list wins.
 // Premium / Enhanced voices are free downloads from Apple and sound far more natural.
 const PERSONA_VOICES = {
-  Priya:  { rate: 1.12, pitch: 1.0,  prefs: ["Ava (Premium)", "Zoe (Premium)", "Ava (Enhanced)", "Zoe (Enhanced)", "Google UK English Female", "Samantha", "Tessa", "Karen"] },
-  Jenna:  { rate: 1.14, pitch: 1.05, prefs: ["Zoe (Premium)", "Allison (Enhanced)", "Susan (Enhanced)", "Samantha (Enhanced)", "Karen", "Moira", "Google US English", "Samantha"] },
-  Marcus: { rate: 1.08, pitch: 0.95, prefs: ["Evan (Premium)", "Nathan (Premium)", "Evan (Enhanced)", "Tom (Enhanced)", "Google UK English Male", "Daniel", "Reed", "Eddy"] },
-  Alex:   { rate: 1.12, pitch: 1.0,  prefs: ["Nathan (Premium)", "Evan (Enhanced)", "Tom (Enhanced)", "Aaron", "Rishi", "Daniel", "Google UK English Male", "Aman"] },
+  Priya:  { rate: 1.12, pitch: 1.0,  prefs: ["Ava (Premium)", "Zoe (Premium)", "Ava (Enhanced)", "Zoe (Enhanced)", "Samantha", "Tessa", "Karen"] },
+  Jenna:  { rate: 1.14, pitch: 1.05, prefs: ["Zoe (Premium)", "Allison (Enhanced)", "Susan (Enhanced)", "Samantha (Enhanced)", "Karen", "Moira", "Samantha"] },
+  Marcus: { rate: 1.08, pitch: 0.95, prefs: ["Evan (Premium)", "Nathan (Premium)", "Evan (Enhanced)", "Tom (Enhanced)", "Daniel", "Reed", "Eddy"] },
+  Alex:   { rate: 1.12, pitch: 1.0,  prefs: ["Nathan (Premium)", "Evan (Enhanced)", "Tom (Enhanced)", "Aaron", "Rishi", "Daniel", "Aman"] },
 };
 const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Grandma|Grandpa|Jester|Junior|Organ|Superstar|Ralph|Trinoids|Whisper|Zarvox|Kathy)\b/;
 const englishVoices = () => (window.speechSynthesis?.getVoices() || []).filter((v) => /^en[-_]/i.test(v.lang) && !NOVELTY.test(v.name));
@@ -921,8 +921,14 @@ function voiceFor(name) {
   const chosen = localStorage.getItem("sdmi-voice");
   const override = chosen && vs.find((v) => v.voiceURI === chosen);
   if (override) return { voice: override, rate: 1.12, pitch: 1 };
-  for (const p of cfg.prefs) { const v = vs.find((v) => matchVoice(v, p)); if (v) return { voice: v, rate: cfg.rate, pitch: cfg.pitch }; }
-  return { voice: vs[0] || null, rate: cfg.rate, pitch: cfg.pitch };
+  // Once an interviewer has spoken, keep that exact voice for the rest of the interview.
+  const pinned = current && current.voiceURI && vs.find((v) => v.voiceURI === current.voiceURI);
+  if (pinned) return { voice: pinned, rate: cfg.rate, pitch: cfg.pitch };
+  let voice = null;
+  for (const p of cfg.prefs) { voice = vs.find((v) => matchVoice(v, p)); if (voice) break; }
+  voice = voice || vs.find((v) => v.localService) || vs[0] || null;
+  if (voice && current) { current.voiceURI = voice.voiceURI; persist(); }
+  return { voice, rate: cfg.rate, pitch: cfg.pitch };
 }
 
 function fillVoices() {
@@ -934,11 +940,17 @@ function fillVoices() {
   sel.value = vs.some((v) => v.voiceURI === chosen) ? chosen : "";
   $("premiumHint").classList.toggle("hidden", vs.some((v) => /Premium|Enhanced/.test(v.name)));
 }
-if (window.speechSynthesis) { fillVoices(); speechSynthesis.onvoiceschanged = fillVoices; }
+if (window.speechSynthesis) { fillVoices(); speechSynthesis.addEventListener("voiceschanged", fillVoices); }
 
-function speak(text, { force = false } = {}) {
+function speak(text, { force = false, waited = false } = {}) {
   if ((!tts && !force) || !window.speechSynthesis || !text) return;
   if (pttHeld) return; // they're mid push-to-talk; the reply is on screen, don't cut their mic
+  if (!englishVoices().length && !waited) { // voices load late in Chrome; speaking now would use a different default voice
+    const go = () => { clearTimeout(t); speechSynthesis.removeEventListener("voiceschanged", go); speak(text, { force, waited: true }); };
+    const t = setTimeout(go, 1500);
+    speechSynthesis.addEventListener("voiceschanged", go);
+    return;
+  }
   speechSynthesis.cancel();
   const token = ++speakToken;
   speaking = true;
@@ -1252,7 +1264,7 @@ $("newBtn").onclick = () => {
   running = false; ended = false; frozenElapsed = null; current = null; clearPersisted(); setBusy(false);
   showStart();
 };
-$("voiceSelect").onchange = (e) => { localStorage.setItem("sdmi-voice", e.target.value); previewVoice(); };
+$("voiceSelect").onchange = (e) => { localStorage.setItem("sdmi-voice", e.target.value); if (current) delete current.voiceURI; previewVoice(); };
 $("voicePreview").onclick = previewVoice;
 function previewVoice() {
   const name = (current && current.interviewer) || "your interviewer";
