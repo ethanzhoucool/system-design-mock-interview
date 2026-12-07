@@ -141,6 +141,23 @@
     background: var(--tb-bg); border: 1px solid var(--tb-line); padding: 6px 12px 6px 10px; border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / .1);
     opacity: 0; transform: translateY(-4px); transition: opacity .25s var(--ease), transform .25s var(--ease); pointer-events: none; }
   .glance.on { opacity: 1; transform: none; }
+  /* push-to-talk pill */
+  .ptt { position: absolute; left: 50%; bottom: 44px; z-index: 4; display: flex; align-items: center; gap: 10px; max-width: min(560px, calc(100% - 140px));
+    padding: 9px 10px 9px 14px; border-radius: 999px; background: #17171a; color: #f4f4f5; font-size: 14px; font-weight: 560; box-shadow: 0 10px 30px rgb(0 0 0 / .25);
+    opacity: 0; transform: translate(-50%, 8px) scale(.97); transition: opacity .18s var(--ease), transform .25s var(--ease); pointer-events: none; }
+  :root[data-board="dark"] .ptt { background: #f4f4f5; color: #17171a; }
+  .ptt.on { opacity: 1; transform: translate(-50%, 0); }
+  .ptt #pttText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ptt kbd { flex: none; background: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .2); color: inherit; }
+  :root[data-board="dark"] .ptt kbd { background: rgb(0 0 0 / .06); border-color: rgb(0 0 0 / .15); }
+  .ptt .bars { flex: none; display: flex; align-items: center; gap: 2px; height: 16px; }
+  .ptt .bars i { width: 3px; height: 5px; border-radius: 2px; background: #3ccf95; }
+  :root[data-board="dark"] .ptt .bars i { background: #047857; }
+  .ptt.listen .bars i { animation: bar .9s ease-in-out infinite; }
+  .ptt.listen .bars i:nth-child(2) { animation-delay: .15s; } .ptt.listen .bars i:nth-child(3) { animation-delay: .3s; } .ptt.listen .bars i:nth-child(4) { animation-delay: .45s; }
+  .ptt.warn .bars i { background: #f2a33c; }
+  @keyframes bar { 50% { height: 16px; } }
+  .hint kbd.held { background: var(--tb-active-ink); border-color: var(--tb-active-ink); color: #fff; transform: translateY(1px); border-bottom-width: 1px; }
   .glance svg { width: 15px; height: 15px; color: var(--tb-active-ink); }
 
   /* ---------- interviewer panel ---------- */
@@ -343,7 +360,8 @@
         <span id="glanceName">Your interviewer</span> is looking at your board
       </div>
       <canvas id="canvas"></canvas>
-      <div class="hint">Scroll to pan. Press <kbd>V</kbd> and double-click to add text. <span id="pttHint">Hold <kbd>Space</kbd> to talk.</span></div>
+      <div class="ptt" id="ptt" role="status" aria-live="polite"><span class="bars"><i></i><i></i><i></i><i></i></span><span id="pttText">Listening</span><kbd id="pttPillKey">Space</kbd></div>
+      <div class="hint">Scroll to pan. Press <kbd>V</kbd> and double-click to add text. <span id="pttHint">Hold <kbd id="pttKey">Space</kbd> to talk.</span></div>
     </section>
     <aside class="chat">
       <div class="who">
@@ -837,7 +855,9 @@ function renderState() {
   mic.classList.toggle("on", handsFree);
   mic.classList.toggle("paused", handsFree && !rec);
   $("micLabel").textContent = handsFree ? (rec ? "Listening" : speaking ? "Paused" : "Hands-free on") : "Hands-free";
-  $("voiceNote").textContent = handsFree ? (speaking ? "Mic is off while they talk" : "Sends when you pause") : "";
+  $("voiceNote").textContent = handsFree ? (speaking ? "Mic is off while they talk" : "Sends when you pause")
+    : (SR && running && document.activeElement !== input ? "or hold Space to talk" : "");
+  if (SR) $("pttHint").innerHTML = handsFree ? "Hands-free is on, just talk." : running && document.activeElement === input ? "Click the board, then hold <kbd>Space</kbd> to talk." : 'Hold <kbd id="pttKey">Space</kbd> to talk.';
 }
 function setBusy(b) {
   busy = b;
@@ -969,6 +989,7 @@ function startRec() {
     for (const res of e.results) t += res[0].transcript;
     input.value = recBase + t.trimStart();
     lastTypingAt = Date.now(); autoGrow();
+    if (pttHeld === true) { const w = t.trim(); pttUI("listen", !w ? "Listening" : w.length > 48 ? "…" + w.slice(-48) : w); }
     if (handsFree) { clearTimeout(silenceTimer); silenceTimer = setTimeout(autoSend, Number(settings.pause) || 1700); }
   };
   r.onerror = (e) => {
@@ -982,7 +1003,12 @@ function startRec() {
   r.onend = () => {
     if (rec === r) rec = null;
     renderState();
-    if (pttHeld === "send") { pttHeld = false; if (input.value.trim()) sendMessage(); }
+    if (pttHeld === "send") {
+      pttHeld = false;
+      if (!input.value.trim()) pttUI("warn", "Didn't catch that. Hold Space and talk.", 1800);
+      else if (busy) pttUI("done", "In the box. Sends when they're done", 1600);
+      else { pttUI("done", "Sent", 700); sendMessage(); }
+    }
     if (!handsFree || !running || speaking) return;
     if (recErrored && ++recFailures >= 5) {
       recFailures = 0; setHandsFree(false);
@@ -1031,12 +1057,27 @@ document.addEventListener("keydown", (e) => {
   e.preventDefault();
   stopSpeaking();
   pttHeld = true; startRec();
+  $("pttKey")?.classList.add("held");
+  if (rec) pttUI("listen", "Listening");
+  else { pttHeld = false; pttUI("warn", "Mic isn't available right now", 1600); }
 });
 document.addEventListener("keyup", (e) => {
   if (e.code !== "Space" || !pttHeld) return;
   e.preventDefault();
-  setTimeout(() => { pttHeld = "send"; if (rec) rec.stop(); else { pttHeld = false; } }, 350);
+  $("pttKey")?.classList.remove("held");
+  pttUI("done", "Finishing up");
+  setTimeout(() => { pttHeld = "send"; if (rec) rec.stop(); else { pttHeld = false; pttUI("warn", "Didn't catch that. Hold Space and talk.", 1800); } }, 350);
 });
+// The pill over the board: what push-to-talk is doing right now.
+let pttHideTimer = null;
+function pttUI(state, text, hideAfter) {
+  const el = $("ptt");
+  clearTimeout(pttHideTimer);
+  el.className = "ptt on " + state;
+  $("pttText").textContent = text;
+  $("pttPillKey").classList.toggle("hidden", state !== "listen");
+  if (hideAfter) pttHideTimer = setTimeout(() => el.classList.remove("on"), hideAfter);
+}
 
 // =====================================================================
 // Talking to the server
@@ -1199,6 +1240,8 @@ input.addEventListener("input", () => {
     discardRec = true; const r = rec; rec = null; try { r.abort(); } catch {}
   }
 });
+input.addEventListener("focus", () => renderState());
+input.addEventListener("blur", () => renderState());
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
 sendBtn.onclick = sendMessage;
 $("startBtn").onclick = startInterview;
