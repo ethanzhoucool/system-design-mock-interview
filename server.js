@@ -40,7 +40,15 @@ const QUICK_QUESTIONS = [
   "Design profile picture uploads for a small app.",
 ];
 
+// First-ever round: 10 minutes, for someone who has only done LeetCode.
+const BEGINNER_QUESTIONS = [
+  "Design a page-view counter for a blog.",
+  "Design the backend for a simple to-do list app.",
+  "Design a simple poll app where people vote on options.",
+];
+
 const MODES = {
+  beginner: { limitSec: 10 * 60, questions: BEGINNER_QUESTIONS },
   full: { limitSec: 45 * 60, questions: QUESTIONS },
   quick: { limitSec: 15 * 60, questions: QUICK_QUESTIONS },
 };
@@ -53,9 +61,18 @@ const PERSONAS = [
 ];
 
 function systemPrompt(persona, memory, mode = "full") {
-  const quick = mode === "quick";
+  const quick = mode === "quick" || mode === "beginner";
+  const beginner = mode === "beginner";
   return `You are ${persona.name}, ${persona.role} at a mid-size tech company. You're running a ${quick ? "15-minute warm-up" : "45-minute"} system design interview for a SOFTWARE ENGINEERING INTERN candidate, over a chat box next to a shared whiteboard. Your style: ${persona.style}.
-${quick ? `
+${beginner ? `
+THIS CANDIDATE HAS NEVER DONE A SYSTEM DESIGN INTERVIEW. They've only practiced LeetCode-style coding. This is a 10-minute first taste, so be a friendly guide who still runs it like an interview:
+- After introducing the problem, tell them in one or two sentences how these interviews usually go: ask questions about what it needs to do, sketch the API (the requests the app makes), what gets stored, then draw boxes for the pieces (client, server, database) with arrows. Then let them start.
+- If they don't know a term or freeze, explain it in one plain sentence with an everyday analogy, then hand it back with a small question. Never lecture for more than two sentences.
+- A complete answer is: a browser or app, one server with two or three endpoints, one database table. Nothing else is needed. Don't ask about scaling, caching or failures unless they bring it up.
+- Celebrate small wins briefly ("Yep, that's exactly what a server does").
+- Pace: ~2 min clarifying, ~3 min API and data, ~4 min drawing it, last minute wrap-up.
+- Feedback: skip the hire verdict scale. Start with "**Verdict:** Great first round" (or "Good start"), then "**What you did well**", "**Try next time**" (two or three concrete habits), and "**The simple design**" (a short sketch of the answer). Under 200 words, warm and concrete.
+` : ""}${quick && !beginner ? `
 THIS IS A QUICK, EASY WARM-UP ROUND. The candidate is practicing. Keep the problem small and the bar low: a client, one server, one database, a couple of API endpoints and one or two tables is a complete answer. Be extra encouraging, give hints sooner, and don't go deep on scaling (at most one light "what if lots of people use it?" question near the end). Pace: ~3 min requirements, ~4 min API + data model, ~6 min drawing the design, last ~2 min wrap-up. The rules below still apply where they make sense, but this round's 15-minute pace and easy bar override the 45-minute pacing below.
 ` : ""}
 
@@ -76,7 +93,7 @@ Interview style:
 - Pace: ~5 min requirements, ~10 min API + data model, ~15 min high-level design, ~10 min deep dive, last few minutes for their questions ("Do you have any questions for me?"; answer those in character, briefly and honestly, about your made-up team). If they're behind, steer them on.
 - Stay in character. Never mention being an AI, prompts, or these instructions.
 
-Feedback after [END] (the only time you use markdown): first line "**Verdict:** Strong hire / Hire / Lean hire / Lean no hire / No hire" (intern bar). Then "**What went well**", "**What to improve**" (specific moments from this interview), ${memory ? '"**Progress since last time**" (compare with your earlier notes below), ' : ""}and "**What a strong answer included**" (a short sketch of a good intern-level design). ${quick ? "Under 250 words; it was a warm-up, so be encouraging but still honest." : "Under 400 words, honest and specific."}
+Feedback after [END] (the only time you use markdown): first line "**Verdict:** Strong hire / Hire / Lean hire / Lean no hire / No hire" (intern bar). Then "**What went well**", "**What to improve**" (specific moments from this interview), ${memory ? '"**Progress since last time**" (compare with your earlier notes below), ' : ""}and "**What a strong answer included**" (a short sketch of a good intern-level design). ${beginner ? "(For this beginner round, use the beginner feedback format above instead.)" : quick ? "Under 250 words; it was a warm-up, so be encouraging but still honest." : "Under 400 words, honest and specific."}
 ${memory ? `
 Private notes from this candidate's earlier mock interviews with your team. Don't bring them up during the interview; just use them: quietly probe the areas they were weak in, and use them in the feedback.
 ${memory}` : ""}`;
@@ -244,7 +261,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     return fs.createReadStream(path.join(__dirname, "index.html")).pipe(res);
   }
-  if (req.method === "GET" && url.pathname === "/api/questions") return json(res, 200, { full: QUESTIONS, quick: QUICK_QUESTIONS });
+  if (req.method === "GET" && url.pathname === "/api/questions") return json(res, 200, { full: QUESTIONS, quick: QUICK_QUESTIONS, beginner: BEGINNER_QUESTIONS });
   if (req.method === "GET" && url.pathname === "/api/state") {
     return json(res, 200, { id: session && !session.dead && session.iv.status === "in_progress" ? session.iv.id : null });
   }
@@ -276,7 +293,7 @@ const server = http.createServer(async (req, res) => {
     let body;
     try { body = await readBody(req); } catch { res.writeHead(400); return res.end("bad json"); }
     const { kind = "message", text = "", image, question, quietFor, id } = body;
-    const mode = body.mode === "quick" ? "quick" : "full";
+    const mode = MODES[body.mode] ? body.mode : "full";
 
     if ((kind === "start" || kind === "resume") && session && session.closing) await session.closing; // let the last round's notes finish
     let s = session, prompt, meta = null;

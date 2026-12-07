@@ -150,14 +150,14 @@
 
   /* ---------- dialogs ---------- */
   .overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-  .dialog { width: min(720px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 80px rgb(0 0 0 / .18); }
+  .dialog { width: min(800px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 80px rgb(0 0 0 / .18); }
   .start { display: grid; grid-template-columns: 1.15fr .85fr; }
   .start-main { padding: 28px; }
   .start-side { padding: 28px 24px; border-left: 1px solid var(--line); background: var(--surface-2); border-radius: 0 14px 14px 0; font-size: 14px; color: var(--ink-2); }
   .start h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; line-height: 1.2; }
   .start .lede { margin: 0 0 22px; color: var(--ink-2); max-width: 46ch; }
   .label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 8px; }
-  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
   .mode { text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); transition: border-color .15s, background .15s; }
   .mode:hover { border-color: var(--ink-3); }
   .mode.active { border-color: var(--accent); background: var(--accent-soft); }
@@ -259,7 +259,8 @@
       <p class="lede">Your interviewer gives you a vague problem. Ask questions, sketch on the board, and talk it through.</p>
       <span class="label">Format</span>
       <div class="modes" id="modes">
-        <button class="mode active" data-mode="quick"><b>Quick warm-up</b><span>15 min, easy problems, more hints</span></button>
+        <button class="mode active" data-mode="beginner"><b>First timer</b><span>10 min, guided, tiny problem</span></button>
+        <button class="mode" data-mode="quick"><b>Quick warm-up</b><span>15 min, easy problems, more hints</span></button>
         <button class="mode" data-mode="full"><b>Full interview</b><span>45 min, intern level</span></button>
       </div>
       <label class="label" for="questionSelect">Question</label>
@@ -575,11 +576,11 @@ let current = null;  // { id, question, interviewer, role, mode, limitSec, start
 let lastTypingAt = 0, lastInterviewerAt = 0, lastActivityAt = 0, lastGlancedVersion = -1;
 let glancing = false, autoEndFailed = false;
 let tts = localStorage.getItem("sdmi-tts") === "1";
-let mode = localStorage.getItem("sdmi-mode") || "quick";
-let questions = { full: [], quick: [] };
+let mode = localStorage.getItem("sdmi-mode") || "beginner";
+let questions = { full: [], quick: [], beginner: [] };
 $("ttsBtn").classList.toggle("on", tts);
 
-const limitSec = () => (current && current.limitSec) || (mode === "quick" ? 900 : 2700);
+const limitSec = () => (current && current.limitSec) || ({ beginner: 600, quick: 900 }[mode] || 2700);
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -605,7 +606,7 @@ function setInterviewer(name, role) {
 function setQuestion(q, m) {
   $("questionLabel").textContent = q || "No interview running";
   $("questionLabel").classList.toggle("empty", !q);
-  $("modeChip").textContent = m === "quick" ? "Quick warm-up" : "Full interview";
+  $("modeChip").textContent = { beginner: "First timer", quick: "Quick warm-up" }[m] || "Full interview";
   $("modeChip").classList.toggle("hidden", !q);
 }
 function renderState() {
@@ -968,7 +969,7 @@ function fillQuestions() {
   document.querySelectorAll(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
 }
 document.querySelectorAll(".mode").forEach((b) => b.onclick = () => { mode = b.dataset.mode; localStorage.setItem("sdmi-mode", mode); fillQuestions(); });
-fetch("/api/questions").then((r) => r.json()).then((q) => { questions = Array.isArray(q) ? { full: q, quick: q } : q; fillQuestions(); });
+fetch("/api/questions").then((r) => r.json()).then((q) => { questions = Array.isArray(q) ? { full: q, quick: q, beginner: q } : q; if (!questions[mode]) mode = "full"; fillQuestions(); });
 
 async function showStart() {
   $("startOverlay").classList.remove("hidden");
@@ -1001,7 +1002,7 @@ async function openHistory() {
       [...list.children].forEach((c) => c.classList.remove("active")); b.classList.add("active");
       const d = await fetch(`/api/history/${h.id}`).then((r) => r.json());
       detail.innerHTML =
-        `<h3>${esc(d.question)}</h3><div class="sub">${new Date(d.startedAt).toLocaleString()}, ${d.mode === "quick" ? "quick warm-up" : "full interview"} with ${esc(d.persona.name)}</div>` +
+        `<h3>${esc(d.question)}</h3><div class="sub">${new Date(d.startedAt).toLocaleString()}, ${{ beginner: "first-timer round", quick: "quick warm-up" }[d.mode] || "full interview"} with ${esc(d.persona.name)}</div>` +
         (d.hasBoard ? `<img class="board-img" src="/history/${d.id}.png" alt="Final whiteboard">` : "") +
         (d.feedback ? `<div class="msg feedback">${mdLite(d.feedback)}</div>` : "") +
         `<details><summary>Transcript (${d.transcript.length} messages)</summary>${d.transcript.map((t) => `<p><strong>${t.role === "candidate" ? "You" : esc(d.persona.name)}:</strong> ${esc(t.text)}</p>`).join("")}</details>` +

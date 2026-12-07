@@ -1,6 +1,6 @@
 # Mock System Design Interview
 
-A whiteboard plus a voice/chat interviewer that sees what you draw, remembers your past interviews, and grades you at the end. Two formats: a 15-minute easy warm-up, or a full 45-minute intern-level interview.
+A whiteboard plus a voice/chat interviewer that sees what you draw, remembers your past interviews, and grades you at the end. Three formats: a 10-minute guided first-timer round, a 15-minute easy warm-up, or a full 45-minute intern-level interview.
 
 **Start it:** double-click `Start Interview.command`. It starts the server and opens http://localhost:4317. The first time, macOS may ask you to confirm opening it: right-click, Open.
 Or from a terminal: `node server.js` (`MODEL=sonnet node server.js` gives faster, slightly less sharp replies).
