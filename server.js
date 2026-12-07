@@ -63,7 +63,8 @@ const PERSONAS = [
 function systemPrompt(persona, memory, mode = "full") {
   const quick = mode === "quick" || mode === "beginner";
   const beginner = mode === "beginner";
-  return `You are ${persona.name}, ${persona.role} at a mid-size tech company. You're running a ${quick ? "15-minute warm-up" : "45-minute"} system design interview for a SOFTWARE ENGINEERING INTERN candidate, over a chat box next to a shared whiteboard. Your style: ${persona.style}.
+  const length = beginner ? "10-minute first-timer" : quick ? "15-minute warm-up" : "45-minute";
+  return `You are ${persona.name}, ${persona.role} at a mid-size tech company. You're running a ${length} system design interview for a SOFTWARE ENGINEERING INTERN candidate, over a chat box next to a shared whiteboard. Your style: ${persona.style}.
 ${beginner ? `
 THIS CANDIDATE HAS NEVER DONE A SYSTEM DESIGN INTERVIEW. They've only practiced LeetCode-style coding. This is a 10-minute first taste, so be a friendly guide who still runs it like an interview:
 - After introducing the problem, tell them in one or two sentences how these interviews usually go: ask questions about what it needs to do, sketch the API (the requests the app makes), what gets stored, then draw boxes for the pieces (client, server, database) with arrows. Then let them start.
@@ -259,7 +260,25 @@ function parseNotes(text) {
   try { return JSON.parse(m[0]); } catch { return null; }
 }
 
-const server = http.createServer(async (req, res) => {
+// Only this machine's browser may talk to the server: no LAN clients, no other websites, no DNS rebinding.
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+function isLocalRequest(req) {
+  if (!LOCAL_HOST.test(req.headers.host || "")) return false;
+  const origin = req.headers.origin;
+  if (origin) { try { if (!LOCAL_HOST.test(new URL(origin).host)) return false; } catch { return false; } }
+  return true;
+}
+
+const server = http.createServer((req, res) => {
+  handle(req, res).catch((err) => {
+    console.error("[server]", err);
+    if (!res.headersSent) json(res, 500, { error: "Something went wrong on the server: " + err.message });
+    else res.end(JSON.stringify({ error: "Something went wrong on the server: " + err.message }) + "\n");
+  });
+});
+
+async function handle(req, res) {
+  if (!isLocalRequest(req)) { res.writeHead(403); return res.end("local only"); }
   const url = new URL(req.url, "http://x");
 
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
@@ -273,7 +292,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/history") {
     return json(res, 200, loadAllHistory().filter((h) => h.status !== "in_progress" || (session && session.iv.id === h.id)).map((h) => ({
       id: h.id, question: h.question, interviewer: h.persona.name, mode: h.mode || "full", startedAt: h.startedAt, durationSec: h.durationSec,
-      status: h.status, verdict: h.notes && h.notes.verdict, focus_next: h.notes && h.notes.focus_next,
+      status: h.status, live: !!(session && session.iv.id === h.id && h.status === "in_progress"), verdict: h.notes && h.notes.verdict, focus_next: h.notes && h.notes.focus_next,
     })));
   }
   let m;
@@ -284,6 +303,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, h);
   }
   if (req.method === "DELETE" && (m = url.pathname.match(/^\/api\/history\/([\w-]+)$/))) {
+    if (session && session.iv.id === m[1] && session.iv.status === "in_progress") return json(res, 409, { error: "That interview is still running." });
     for (const ext of [".json", ".png"]) try { fs.unlinkSync(path.join(HISTORY_DIR, m[1] + ext)); } catch {}
     return json(res, 200, { ok: true });
   }
@@ -295,10 +315,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && url.pathname === "/api/turn") {
+    if (!/^application\/json/.test(req.headers["content-type"] || "")) { res.writeHead(415); return res.end("expected json"); }
     let body;
     try { body = await readBody(req); } catch { res.writeHead(400); return res.end("bad json"); }
     const { kind = "message", text = "", image, question, quietFor, id } = body;
-    const mode = MODES[body.mode] ? body.mode : "full";
+    const mode = Object.hasOwn(MODES, body.mode) ? body.mode : "full";
 
     if ((kind === "start" || kind === "resume") && session && session.closing) await session.closing; // let the last round's notes finish
     let s = session, prompt, meta = null;
@@ -387,8 +408,8 @@ const server = http.createServer(async (req, res) => {
 
   res.writeHead(404);
   res.end("not found");
-});
+}
 
-server.listen(PORT, () => console.log(`System design interview running at http://localhost:${PORT}`));
+server.listen(PORT, "127.0.0.1", () => console.log(`System design interview running at http://localhost:${PORT}`));
 process.on("SIGINT", () => { if (session) try { session.proc.kill(); } catch {} process.exit(0); });
 process.on("SIGTERM", () => { if (session) try { session.proc.kill(); } catch {} process.exit(0); });
