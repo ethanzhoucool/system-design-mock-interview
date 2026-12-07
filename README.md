@@ -1,6 +1,6 @@
 # Mock System Design Interview
 
-A whiteboard plus a voice/chat interviewer that sees what you draw, remembers your past interviews, and grades you at the end. Intern-level questions, 45 minutes.
+A whiteboard plus a voice/chat interviewer that sees what you draw, remembers your past interviews, and grades you at the end. Two formats: a 15-minute easy warm-up, or a full 45-minute intern-level interview.
 
 **Start it:** double-click `Start Interview.command`. It starts the server and opens http://localhost:4317. The first time, macOS may ask you to confirm opening it: right-click, Open.
 Or from a terminal: `node server.js` (`MODEL=sonnet node server.js` gives faster, slightly less sharp replies).
@@ -14,10 +14,10 @@ It needs Node and the `claude` CLI, logged in. There are no npm packages and no 
 - **It acts like a person in the room:**
   - When you pause after drawing something new, it glances at the board and sometimes asks about it.
   - If you've been silent for about 2.5 minutes, it checks in.
-  - It watches the clock at 30 and 40 minutes, and at 45 it calls time and gives feedback.
+  - It watches the clock (at 30 and 40 minutes in a full interview, 9 and 12.5 in a warm-up) and calls time at the end.
   - Hidden "PASS" replies (when it decides to stay quiet) never show up.
   - Interviewers rotate: Alex, Priya, Marcus and Jenna, each with a slightly different style.
-- **Voice.** Hold **Space** over the board to talk (Chrome's speech recognition) and let go to send. The speaker icon reads replies aloud, and talking over the interviewer cuts them off.
+- **Voice.** Turn on **Hands-free** and just talk. The mic stays on and sends what you said when you pause for about 2 seconds. While the interviewer's reply is being read aloud (speaker icon), the mic is fully off, so it can't hear itself. It comes back on when they finish. With hands-free off, hold **Space** over the board to talk. Voice input uses the browser's speech recognition (Chrome, Edge or Safari).
 - **Memory.** Every interview is saved in `history/`: transcript, final board, feedback, and the interviewer's private notes (strengths, weaknesses, what to drill next). New interviews avoid questions you've already done. The interviewer also gets your last few notes, so they quietly probe your weak spots and add a "Progress since last time" section to the feedback. Interviews under 10 minutes aren't used for memory. Browse or delete past interviews with **History**.
 - **Survives refreshes and crashes.** The board and chat are saved in the browser. If the server restarts mid-interview, reloading the page reconnects ("sorry, lost you there for a sec") with the full transcript.
 

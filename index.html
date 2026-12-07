@@ -2,177 +2,284 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>System Design Mock Interview</title>
+<title>System Design Practice</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <style>
+  /* Design read: focused practice tool for one student; calm, tool-like; one emerald accent; light + dark.
+     Shape rule: controls 10px, panels/sheets 14px, status chips full pill. */
   :root {
-    --ink: #1d1d1f;
-    --muted: #6e6e73;
-    --line: #e4e4e7;
-    --bg: #fafaf9;
-    --panel: #ffffff;
-    --accent: #2563eb;
-    --accent-soft: #eff4ff;
-    --danger: #dc2626;
+    --bg: #ececee;
+    --surface: #fbfbfb;
+    --surface-2: #f2f2f4;
+    --line: #e1e1e5;
+    --ink: #18181b;
+    --ink-2: #4b4b55;
+    --ink-3: #6b6b76;
+    --accent: #047857;
+    --accent-ink: #f6fffb;
+    --accent-soft: #e6f6ef;
+    --danger: #c2272d;
+    --sheet: #fcfcfc;
+    --dot: #d6d6dc;
+    --shadow: 0 1px 2px rgb(24 24 27 / .05), 0 8px 24px rgb(24 24 27 / .06);
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d0d0f;
+      --surface: #151518;
+      --surface-2: #1d1d21;
+      --line: #2a2a30;
+      --ink: #f1f1f3;
+      --ink-2: #b4b4bd;
+      --ink-3: #8f8f9a;
+      --accent: #3fcf97;
+      --accent-ink: #04261a;
+      --accent-soft: rgb(63 207 151 / .12);
+      --danger: #f26b6b;
+      --sheet: #f7f7f8;      /* the whiteboard stays a whiteboard */
+      --dot: #d2d2d8;
+      --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 10px 30px rgb(0 0 0 / .35);
+    }
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
-  button { font: inherit; cursor: pointer; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 15px/1.5 var(--sans); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  svg { display: block; }
 
-  .app { display: grid; grid-template-rows: 52px 1fr; height: 100vh; }
-  header { display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  header .brand { font-weight: 650; letter-spacing: -0.01em; }
-  header .question { flex: 1; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .timer { font-variant-numeric: tabular-nums; font-size: 14px; padding: 4px 10px; border-radius: 999px; background: #f4f4f5; }
-  .timer.late { background: #fef2f2; color: var(--danger); }
-  .btn { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; border-radius: 8px; font-size: 14px; }
-  .btn:hover { background: #f4f4f5; }
-  .btn.primary { background: var(--ink); color: white; border-color: var(--ink); }
-  .btn.primary:hover { background: #333; }
-  .btn:disabled { opacity: .45; cursor: default; }
+  .app { display: grid; grid-template-rows: 60px 1fr; height: 100dvh; }
 
-  main { display: grid; grid-template-columns: 1fr 400px; min-height: 0; }
+  /* ---------- top bar ---------- */
+  header { display: flex; align-items: center; gap: 14px; padding: 0 16px 0 20px; }
+  .title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
+  .title .q { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title .q.empty { color: var(--ink-3); font-weight: 500; }
+  .chip { flex: none; font-size: 12.5px; font-weight: 550; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+  .timer { font: 500 14px var(--mono); font-variant-numeric: tabular-nums; padding: 5px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); }
+  .timer .of { color: var(--ink-3); }
+  .timer.late { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; font-weight: 550; white-space: nowrap; transition: transform .15s var(--ease), background .15s; }
+  .btn:hover { background: var(--surface-2); }
+  .btn:active { transform: translateY(1px); }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+  .btn.ghost:hover { background: var(--surface); color: var(--ink); }
+  .btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .btn.primary:hover { opacity: .9; }
+  .btn.accent { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn:disabled { opacity: .4; cursor: default; transform: none; }
+  .btn svg { width: 17px; height: 17px; }
 
-  /* Whiteboard */
-  .board { position: relative; overflow: hidden; background: white;
-    background-image: radial-gradient(#d9d9de 1px, transparent 1px); background-size: 22px 22px; }
+  main { display: grid; grid-template-columns: 1fr 400px; gap: 10px; padding: 0 10px 10px; min-height: 0; }
+
+  /* ---------- whiteboard sheet ---------- */
+  .board { position: relative; overflow: hidden; border-radius: 14px; background-color: var(--sheet);
+    background-image: radial-gradient(var(--dot) 1px, transparent 1.2px); background-size: 24px 24px; box-shadow: var(--shadow); }
   .board canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-  .toolbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; align-items: center;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 4px 16px rgba(0,0,0,.06); z-index: 2; }
-  .tool { width: 36px; height: 36px; border: 0; background: transparent; border-radius: 8px; display: grid; place-items: center; color: var(--ink); position: relative; }
-  .tool:hover { background: #f4f4f5; }
-  .tool.active { background: var(--accent-soft); color: var(--accent); }
+  .toolbar { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 6px; border-radius: 14px; background: #ffffff; border: 1px solid #e3e3e8; box-shadow: 0 1px 2px rgb(24 24 27 / .06), 0 8px 20px rgb(24 24 27 / .08); color: #26262b; }
+  .tool { width: 38px; height: 38px; border: 0; background: transparent; border-radius: 10px; display: grid; place-items: center; position: relative; color: #3a3a42; transition: background .12s; }
+  .tool:hover { background: #f1f1f4; }
+  .tool.active { background: #e6f6ef; color: #047857; }
   .tool svg { width: 19px; height: 19px; }
-  .tool .key { position: absolute; right: 3px; bottom: 1px; font-size: 9px; color: var(--muted); }
-  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
-  .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px var(--line); margin: 0 3px; padding: 0; }
-  .swatch.active { box-shadow: 0 0 0 2px var(--ink); }
-  .hint { position: absolute; bottom: 12px; left: 14px; font-size: 12px; color: var(--muted); z-index: 2; pointer-events: none; }
-  .text-input { position: absolute; z-index: 3; border: 1px dashed var(--accent); outline: none; background: rgba(255,255,255,.9);
+  .tool .key { position: absolute; right: 3px; bottom: 1px; font: 9px var(--mono); color: #8a8a94; }
+  .sep { width: 22px; height: 1px; background: #e6e6ea; margin: 5px 0; }
+  .swatch { width: 20px; height: 20px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 1px #d4d4da; margin: 4px 0; padding: 0; }
+  .swatch.active { box-shadow: 0 0 0 2px #18181b; }
+  .hint { position: absolute; bottom: 12px; left: 16px; right: 16px; z-index: 2; font-size: 12px; color: #77777f; pointer-events: none; }
+  .hint kbd { background: #fff; }
+  .text-input { position: absolute; z-index: 3; border: 1px dashed #047857; outline: none; background: rgb(255 255 255 / .92);
     font: 18px -apple-system, BlinkMacSystemFont, "Inter", sans-serif; padding: 0; margin: 0; resize: none; overflow: hidden; line-height: 1.25; min-width: 40px; }
-  .glance-dot { position: absolute; top: 18px; right: 16px; z-index: 2; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity .3s; }
-  .glance-dot.on { opacity: 1; }
-  .glance-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+  .glance { position: absolute; top: 14px; right: 14px; z-index: 2; display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 550; color: #3a3a42;
+    background: #fff; border: 1px solid #e3e3e8; padding: 6px 11px; border-radius: 999px; box-shadow: 0 4px 14px rgb(24 24 27 / .08);
+    opacity: 0; transform: translateY(-4px); transition: opacity .25s var(--ease), transform .25s var(--ease); pointer-events: none; }
+  .glance.on { opacity: 1; transform: none; }
+  .glance svg { width: 15px; height: 15px; color: #047857; }
 
-  /* Chat */
-  .chat { display: grid; grid-template-rows: auto 1fr auto; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
-  .chat-head { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
-  .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #c7d2fe, #fde68a); display: grid; place-items: center; font-weight: 600; font-size: 14px; }
-  .chat-head .who { font-weight: 600; font-size: 14px; }
-  .chat-head .status { font-size: 12px; color: var(--muted); }
-  .chat-head .spacer { flex: 1; }
-  .icon-btn { border: 0; background: transparent; color: var(--muted); padding: 6px; border-radius: 6px; display: grid; place-items: center; }
-  .icon-btn:hover { background: #f4f4f5; color: var(--ink); }
-  .icon-btn.on { color: var(--accent); }
+  /* ---------- interviewer panel ---------- */
+  .chat { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+  .who { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; border-bottom: 1px solid var(--line); }
+  .avatar { flex: none; width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; font-weight: 650; font-size: 16px; color: var(--accent); background: var(--accent-soft); }
+  .who-text { flex: 1; min-width: 0; }
+  .who-name { font-weight: 620; font-size: 15px; }
+  .who-role { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn { flex: none; width: 34px; height: 34px; border: 0; background: transparent; border-radius: 10px; display: grid; place-items: center; color: var(--ink-3); }
+  .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
+  .icon-btn.on { color: var(--accent); background: var(--accent-soft); }
   .icon-btn svg { width: 18px; height: 18px; }
 
-  .messages { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
-  .msg.ai { background: #f4f4f5; align-self: flex-start; border-bottom-left-radius: 4px; }
-  .msg.me { background: var(--accent); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
-  .msg.glance { border: 1px solid #fde68a; background: #fffbeb; }
-  .msg.glance::before { content: "Looking at your board…"; display: block; font-size: 11px; color: #b45309; margin-bottom: 3px; }
-  .msg.feedback { max-width: 100%; background: white; border: 1px solid var(--line); white-space: normal; }
-  .msg.feedback p { margin: 0 0 8px; } .msg.feedback ul { margin: 0 0 8px; padding-left: 18px; }
-  .msg.error { background: #fef2f2; color: var(--danger); align-self: center; font-size: 13px; }
-  .typing { display: inline-flex; gap: 4px; }
-  .typing i { width: 6px; height: 6px; border-radius: 50%; background: #a1a1aa; animation: blink 1.2s infinite; }
+  .state { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12.5px; color: var(--ink-3); }
+  .state i { width: 7px; height: 7px; border-radius: 999px; background: var(--ink-3); opacity: .5; }
+  .state.live i { background: var(--accent); opacity: 1; }
+  .state.think i { background: var(--ink-2); opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .state.live i, .state.think i { animation: pulse 1.4s ease-in-out infinite; }
+    .msg { animation: enter .32s var(--ease) both; }
+  }
+  @keyframes pulse { 50% { opacity: .35; transform: scale(.8); } }
+  @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+
+  .messages { overflow-y: auto; padding: 18px 16px 8px; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 92%; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.ai { align-self: flex-start; color: var(--ink); }
+  .msg.me { align-self: flex-end; max-width: 85%; background: var(--surface-2); border: 1px solid var(--line); padding: 9px 13px; border-radius: 14px 14px 4px 14px; color: var(--ink); }
+  .msg.glance-msg { padding-left: 12px; border-left: 2px solid var(--accent); }
+  .msg.glance-msg::before { content: "Looking at your board"; display: block; font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 2px; }
+  .msg.feedback { max-width: 100%; white-space: normal; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .msg.feedback p { margin: 0 0 8px; } .msg.feedback ul { margin: 0 0 10px; padding-left: 18px; } .msg.feedback li { margin: 3px 0; }
+  .msg.error { align-self: stretch; max-width: 100%; font-size: 13.5px; color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); border-radius: 10px; padding: 8px 12px; }
+  .msg.system { align-self: center; font-size: 13px; color: var(--ink-3); }
+  .typing { display: inline-flex; gap: 4px; padding: 6px 0; }
+  .typing i { width: 6px; height: 6px; border-radius: 999px; background: var(--ink-3); opacity: .3; animation: blink 1.2s infinite; }
   .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
-  @keyframes blink { 0%, 80%, 100% { opacity: .25 } 40% { opacity: 1 } }
+  @keyframes blink { 40% { opacity: 1; } }
+  .empty-chat { margin: auto; text-align: center; color: var(--ink-3); font-size: 14px; max-width: 260px; }
 
-  .composer { border-top: 1px solid var(--line); padding: 10px; display: flex; gap: 8px; align-items: flex-end; }
-  .composer textarea { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 14.5px; max-height: 140px; outline: none; }
+  .composer { padding: 10px 12px 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+  .composer textarea { width: 100%; resize: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 15px; max-height: 150px; outline: none; transition: border-color .15s; }
+  .composer textarea::placeholder { color: var(--ink-3); }
   .composer textarea:focus { border-color: var(--accent); }
-  .mic.rec { color: var(--danger); }
+  .composer-row { display: flex; align-items: center; gap: 8px; }
+  .composer-row .spacer { flex: 1; }
+  .voice-note { font-size: 12.5px; color: var(--ink-3); }
+  .btn.mic.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+  .btn.mic.paused { color: var(--ink-3); }
 
-  /* Start screen */
-  .overlay { position: fixed; inset: 0; background: rgba(250,250,249,.85); backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 10; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; width: min(520px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.08); }
-  .card h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
-  .card p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
-  .card select { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line); font: inherit; margin-bottom: 16px; background: white; }
-  .card .row { display: flex; gap: 8px; justify-content: flex-end; }
+  /* ---------- dialogs ---------- */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .dialog { width: min(720px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 80px rgb(0 0 0 / .18); }
+  .start { display: grid; grid-template-columns: 1.15fr .85fr; }
+  .start-main { padding: 28px; }
+  .start-side { padding: 28px 24px; border-left: 1px solid var(--line); background: var(--surface-2); border-radius: 0 14px 14px 0; font-size: 14px; color: var(--ink-2); }
+  .start h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; line-height: 1.2; }
+  .start .lede { margin: 0 0 22px; color: var(--ink-2); max-width: 46ch; }
+  .label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 8px; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+  .mode { text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); transition: border-color .15s, background .15s; }
+  .mode:hover { border-color: var(--ink-3); }
+  .mode.active { border-color: var(--accent); background: var(--accent-soft); }
+  .mode b { display: block; font-size: 14.5px; }
+  .mode span { font-size: 13px; color: var(--ink-3); }
+  .mode.active span { color: var(--ink-2); }
+  select { width: 100%; height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 14.5px; margin-bottom: 22px; }
+  .start-side h2 { margin: 0 0 10px; font-size: 14px; color: var(--ink); }
+  .start-side p { margin: 0 0 10px; }
+  .start-side .big { font-size: 28px; font-weight: 650; color: var(--ink); letter-spacing: -0.02em; line-height: 1; margin-bottom: 4px; }
+  .start-side ul { margin: 0; padding-left: 16px; } .start-side li { margin: 6px 0; }
+  kbd { font: 11.5px var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--surface); color: var(--ink-2); }
+
+  .history { width: min(1040px, 100%); height: min(740px, 92dvh); display: flex; flex-direction: column; }
+  .history-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 14px 22px; border-bottom: 1px solid var(--line); }
+  .history-head h1 { margin: 0; font-size: 17px; }
+  .history-body { display: grid; grid-template-columns: 330px 1fr; flex: 1; min-height: 0; }
+  .history-list { border-right: 1px solid var(--line); overflow-y: auto; padding: 6px; }
+  .hist-item { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 11px 12px; border-radius: 10px; }
+  .hist-item:hover { background: var(--surface-2); } .hist-item.active { background: var(--accent-soft); }
+  .hist-item .q { font-size: 14px; font-weight: 580; margin-bottom: 2px; }
+  .hist-item .meta { font-size: 12.5px; color: var(--ink-3); }
+  .hist-item .verdict { color: var(--ink-2); font-weight: 550; }
+  .history-detail { overflow-y: auto; padding: 22px 26px; }
+  .history-detail h3 { margin: 0 0 2px; font-size: 18px; letter-spacing: -0.01em; }
+  .history-detail .sub { color: var(--ink-3); font-size: 13px; }
+  .board-img { display: block; max-width: 100%; max-height: 300px; border: 1px solid var(--line); border-radius: 10px; margin: 16px 0; background: #fcfcfc; }
+  .history-detail .msg.feedback { animation: none; margin-bottom: 14px; }
+  .history-detail details { font-size: 14px; color: var(--ink-2); } .history-detail summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+  .history-detail details p { margin: 8px 0; }
+  .muted { color: var(--ink-3); font-size: 14px; }
+  .empty-state { display: grid; place-items: center; height: 100%; text-align: center; color: var(--ink-3); padding: 24px; }
+  .btn.danger { color: var(--danger); margin-top: 16px; }
   .hidden { display: none !important; }
-  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
-  .past { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; margin-bottom: 14px; }
-  .past .focus { margin-top: 4px; }
-  .muted { color: var(--muted); font-size: 12.5px; }
-  .pad { padding: 12px; }
-  .btn.danger { color: var(--danger); margin-top: 12px; }
-  .card.history { width: min(1000px, 94vw); height: min(720px, 90vh); padding: 0; display: flex; flex-direction: column; }
-  .history-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
-  .history-head h1 { margin: 0; font-size: 18px; }
-  .history-body { display: grid; grid-template-columns: 320px 1fr; flex: 1; min-height: 0; }
-  .history-list { border-right: 1px solid var(--line); overflow-y: auto; }
-  .hist-item { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: white; padding: 12px 16px; }
-  .hist-item:hover { background: #f8fafc; } .hist-item.active { background: var(--accent-soft); }
-  .hist-item .q { font-size: 14px; font-weight: 550; margin-bottom: 3px; }
-  .hist-item .meta { font-size: 12px; color: var(--muted); }
-  .tag { padding: 1px 6px; border-radius: 999px; background: #f4f4f5; }
-  .tag.abandoned { background: #fef3c7; }
-  .history-detail { overflow-y: auto; padding: 20px; }
-  .history-detail h3 { margin: 0 0 4px; }
-  .board-img { display: block; max-width: 100%; max-height: 320px; border: 1px solid var(--line); border-radius: 10px; margin: 14px 0; }
-  .history-detail .msg.feedback { max-width: 100%; border-radius: 12px; margin-bottom: 12px; }
-  .history-detail details { font-size: 14px; } .history-detail details p { margin: 6px 0; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 1fr 46dvh; }
+    .start { grid-template-columns: 1fr; } .start-side { border-left: 0; border-top: 1px solid var(--line); border-radius: 0 0 14px 14px; }
+    .history-body { grid-template-columns: 1fr; } .history-list { max-height: 34dvh; border-right: 0; border-bottom: 1px solid var(--line); }
+    .chip { display: none; }
+  }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <div class="brand">Mock System Design</div>
-    <div class="question" id="questionLabel">No interview running</div>
-    <div class="timer" id="timer">0:00 / 45:00</div>
-    <button class="btn" id="historyBtn">History</button>
-    <button class="btn" id="newBtn">New interview</button>
-    <button class="btn primary" id="endBtn" disabled>End &amp; get feedback</button>
+    <div class="title">
+      <div class="q empty" id="questionLabel">No interview running</div>
+      <span class="chip hidden" id="modeChip"></span>
+    </div>
+    <div class="timer" id="timer">0:00<span class="of"> / 45:00</span></div>
+    <button class="btn ghost" id="historyBtn">History</button>
+    <button class="btn ghost" id="newBtn">New</button>
+    <button class="btn primary" id="endBtn" disabled>End and get feedback</button>
   </header>
   <main>
     <section class="board" id="board">
       <div class="toolbar" id="toolbar"></div>
-      <div class="glance-dot" id="glanceDot">Interviewer is looking at your board</div>
+      <div class="glance" id="glanceDot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span id="glanceName">Your interviewer</span> is looking at your board
+      </div>
       <canvas id="canvas"></canvas>
-      <div class="hint">Scroll to pan · V then double-click to add text · ⌘Z undo · Delete removes selection<span id="pttHint"> · Hold Space to talk</span></div>
+      <div class="hint">Scroll to pan. Press <kbd>V</kbd> and double-click to add text. <span id="pttHint">Hold <kbd>Space</kbd> to talk.</span></div>
     </section>
     <aside class="chat">
-      <div class="chat-head">
+      <div class="who">
         <div class="avatar" id="avatar">?</div>
-        <div>
-          <div class="who" id="whoName">Interviewer</div>
-          <div class="status" id="status">Waiting to start</div>
+        <div class="who-text">
+          <div class="who-name" id="whoName">Interviewer</div>
+          <div class="who-role" id="whoRole">Waiting to start</div>
+          <div class="state" id="state"><i></i><span id="stateText">Not started</span></div>
         </div>
-        <div class="spacer"></div>
-        <button class="icon-btn" id="ttsBtn" title="Read interviewer replies aloud">
+        <button class="icon-btn" id="ttsBtn" title="Read replies aloud">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
         </button>
       </div>
-      <div class="messages" id="messages"></div>
+      <div class="messages" id="messages"><div class="empty-chat">Your interviewer will join here when you start.</div></div>
       <div class="composer">
-        <textarea id="input" rows="1" placeholder="Talk to your interviewer…" disabled></textarea>
-        <button class="icon-btn mic" id="micBtn" title="Dictate (Chrome)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
-        </button>
-        <button class="btn primary" id="sendBtn" disabled>Send</button>
+        <textarea id="input" rows="1" placeholder="Talk to your interviewer" aria-label="Message to interviewer" disabled></textarea>
+        <div class="composer-row">
+          <button class="btn mic" id="micBtn" title="Hands-free: the mic stays on and sends when you pause">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
+            <span id="micLabel">Hands-free</span>
+          </button>
+          <span class="voice-note" id="voiceNote"></span>
+          <span class="spacer"></span>
+          <button class="btn accent" id="sendBtn" disabled>Send</button>
+        </div>
       </div>
     </aside>
   </main>
 </div>
 
 <div class="overlay" id="startOverlay">
-  <div class="card">
-    <h1>System design mock interview</h1>
-    <p>Intern-level, 45 minutes. Your interviewer gives you a deliberately vague problem: ask clarifying questions, sketch your design on the whiteboard, and talk it through. They can see your board, may chime in while you draw, and will keep an eye on the clock. Hold <kbd>Space</kbd> over the board to talk instead of typing.</p>
-    <div class="past hidden" id="pastSummary"></div>
-    <select id="questionSelect"><option value="">🎲 Surprise me (a question you haven't done)</option></select>
-    <div class="row">
-      <button class="btn primary" id="startBtn">Start interview</button>
+  <div class="dialog start">
+    <div class="start-main">
+      <h1>Start a practice round</h1>
+      <p class="lede">Your interviewer gives you a vague problem. Ask questions, sketch on the board, and talk it through.</p>
+      <span class="label">Format</span>
+      <div class="modes" id="modes">
+        <button class="mode active" data-mode="quick"><b>Quick warm-up</b><span>15 min, easy problems, more hints</span></button>
+        <button class="mode" data-mode="full"><b>Full interview</b><span>45 min, intern level</span></button>
+      </div>
+      <label class="label" for="questionSelect">Question</label>
+      <select id="questionSelect"></select>
+      <button class="btn accent" id="startBtn">Start interview</button>
+    </div>
+    <div class="start-side" id="pastSummary">
+      <h2>How it works</h2>
+      <ul>
+        <li>The interviewer sees your board and may speak up while you draw.</li>
+        <li>Turn on <b>Hands-free</b> to just talk. It sends when you pause.</li>
+        <li>You get a verdict and written feedback at the end.</li>
+      </ul>
     </div>
   </div>
 </div>
 
 <div class="overlay hidden" id="historyModal">
-  <div class="card history">
-    <div class="history-head"><h1>Past interviews</h1><button class="btn" id="historyClose">Close</button></div>
+  <div class="dialog history">
+    <div class="history-head"><h1>Past interviews</h1><button class="btn ghost" id="historyClose">Close</button></div>
     <div class="history-body">
       <div class="history-list" id="historyList"></div>
       <div class="history-detail" id="historyDetail"></div>
@@ -462,58 +569,85 @@ buildToolbar(); resize(); setTool("pen");
 // Interview + chat
 // =====================================================================
 const $ = (id) => document.getElementById(id);
-const messagesEl = $("messages"), input = $("input"), sendBtn = $("sendBtn"), statusEl = $("status");
-const LIMIT = 45 * 60;
+const messagesEl = $("messages"), input = $("input"), sendBtn = $("sendBtn");
 let running = false, busy = false, ended = false, startedAt = 0, frozenElapsed = null;
-let current = null;            // { id, question, interviewer, startedAt, messages: [{cls, text}], cues: {} }
+let current = null;  // { id, question, interviewer, role, mode, limitSec, startedAt, messages: [{cls, text}], cues: {} }
 let lastTypingAt = 0, lastInterviewerAt = 0, lastActivityAt = 0, lastGlancedVersion = -1;
+let glancing = false, autoEndFailed = false;
 let tts = localStorage.getItem("sdmi-tts") === "1";
+let mode = localStorage.getItem("sdmi-mode") || "quick";
+let questions = { full: [], quick: [] };
 $("ttsBtn").classList.toggle("on", tts);
 
-fetch("/api/questions").then(r => r.json()).then(qs => {
-  for (const q of qs) { const o = document.createElement("option"); o.value = q; o.textContent = q; $("questionSelect").appendChild(o); }
-});
+const limitSec = () => (current && current.limitSec) || (mode === "quick" ? 900 : 2700);
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // ---- persistence (survives refreshes; the server resumes the interview) ----
-function persist() {
-  if (current && running) localStorage.setItem("sdmi-current", JSON.stringify(current));
-}
+function persist() { if (current && running) localStorage.setItem("sdmi-current", JSON.stringify(current)); }
 function persistBoard() { localStorage.setItem("sdmi-board", JSON.stringify(shapes)); lastActivityAt = Date.now(); }
 function clearPersisted() { localStorage.removeItem("sdmi-current"); }
 
 function elapsed() { return ended && frozenElapsed != null ? frozenElapsed : running ? (Date.now() - startedAt) / 1000 : 0; }
-const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 setInterval(() => {
-  const s = Math.floor(elapsed());
-  $("timer").textContent = `${fmt(s)} / 45:00`;
-  $("timer").classList.toggle("late", s >= 40 * 60);
+  const s = Math.floor(elapsed()), lim = limitSec();
+  $("timer").innerHTML = `${fmt(s)}<span class="of"> / ${fmt(lim)}</span>`;
+  $("timer").classList.toggle("late", running && s >= lim - 300);
 }, 500);
 
-function setInterviewer(name) {
-  $("whoName").textContent = name ? `${name} · Interviewer` : "Interviewer";
+// ---- header / status ----
+function setInterviewer(name, role) {
+  $("whoName").textContent = name || "Interviewer";
+  $("whoRole").textContent = role ? role.replace(/^an? /, "").replace(/^./, (c) => c.toUpperCase()) : (running ? "Joining" : "Waiting to start");
   $("avatar").textContent = name ? name[0] : "?";
+  $("glanceName").textContent = name || "Your interviewer";
 }
-
-function setBusy(b, label) {
+function setQuestion(q, m) {
+  $("questionLabel").textContent = q || "No interview running";
+  $("questionLabel").classList.toggle("empty", !q);
+  $("modeChip").textContent = m === "quick" ? "Quick warm-up" : "Full interview";
+  $("modeChip").classList.toggle("hidden", !q);
+}
+function renderState() {
+  const el = $("state"), name = (current && current.interviewer) || "Interviewer";
+  let cls = "", text;
+  if (!running) text = ended ? (busy ? "Writing your feedback" : "Interview finished") : "Not started";
+  else if (speaking) { cls = "live"; text = `${name} is talking`; }
+  else if (glancing) { cls = "think"; text = "Looking at your board"; }
+  else if (busy) { cls = "think"; text = "Thinking"; }
+  else if (rec) { cls = "live"; text = "Listening to you"; }
+  else text = "Your turn";
+  el.className = "state " + cls;
+  $("stateText").textContent = text;
+  // mic button
+  const mic = $("micBtn");
+  mic.classList.toggle("on", handsFree);
+  mic.classList.toggle("paused", handsFree && !rec);
+  $("micLabel").textContent = handsFree ? (rec ? "Listening" : speaking ? "Paused" : "Hands-free on") : "Hands-free";
+  $("voiceNote").textContent = handsFree ? (speaking ? "Mic is off while they talk" : "Sends when you pause") : "";
+}
+function setBusy(b) {
   busy = b;
-  statusEl.textContent = label || (b ? "Typing…" : running ? "In interview" : ended ? "Interview finished" : "Waiting to start");
-  sendBtn.disabled = b || !running; input.disabled = !running;
+  sendBtn.disabled = b || !running;
+  input.disabled = !running;
   $("endBtn").disabled = !running || b;
+  renderState();
 }
 
+// ---- messages ----
 function addMsg(cls, text, { save = true } = {}) {
+  messagesEl.querySelector(".empty-chat")?.remove();
   const el = document.createElement("div");
   el.className = "msg " + cls;
   if (text != null) { if (cls.includes("feedback")) el.innerHTML = mdLite(text); else el.textContent = text; }
   messagesEl.appendChild(el);
   messagesEl.scrollTop = messagesEl.scrollHeight;
-  if (save && text != null && current && !cls.includes("error")) { current.messages.push({ cls, text }); persist(); }
+  if (save && text != null && current && !/error|system/.test(cls)) { current.messages.push({ cls, text }); persist(); }
   return el;
 }
 function typingBubble() { const el = addMsg("ai", null); el.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>'; return el; }
 
 function mdLite(s) {
-  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
   let html = "", list = false;
   for (const raw of s.split("\n")) {
@@ -529,24 +663,142 @@ function mdLite(s) {
   return html;
 }
 
-// ---- voice out ----
-let voice = null;
+// =====================================================================
+// Voice
+// =====================================================================
+// Out: speechSynthesis. While it talks, the mic is fully off so it can't hear itself.
+let voice = null, speaking = false, speakToken = 0;
 function pickVoice() {
-  const vs = (window.speechSynthesis?.getVoices() || []).filter(v => /^en[-_]/i.test(v.lang));
-  for (const re of [/premium/i, /enhanced/i, /Google US English/, /Samantha/, /Daniel/, /Alex/]) { const v = vs.find(v => re.test(v.name)); if (v) return v; }
+  const vs = (window.speechSynthesis?.getVoices() || []).filter((v) => /^en[-_]/i.test(v.lang));
+  for (const re of [/premium/i, /enhanced/i, /Google US English/, /Samantha/, /Daniel/]) { const v = vs.find((v) => re.test(v.name)); if (v) return v; }
   return vs[0] || null;
 }
 if (window.speechSynthesis) { voice = pickVoice(); speechSynthesis.onvoiceschanged = () => { voice = pickVoice(); }; }
+
 function speak(text) {
-  if (!tts || !window.speechSynthesis) return;
+  if (!tts || !window.speechSynthesis || !text) return;
+  if (pttHeld) return; // they're mid push-to-talk; the reply is on screen, don't cut their mic
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.replace(/\*\*/g, ""));
-  if (voice) u.voice = voice;
-  u.rate = 1.05; speechSynthesis.speak(u);
+  const token = ++speakToken;
+  speaking = true;
+  muteMic();
+  renderState();
+  // Chrome cuts long utterances off, so speak sentence by sentence.
+  const parts = text.replace(/\*\*/g, "").match(/[^.!?]+[.!?]*\s*/g) || [text];
+  parts.forEach((p) => {
+    const u = new SpeechSynthesisUtterance(p.trim());
+    if (voice) u.voice = voice;
+    u.rate = 1.05;
+    speechSynthesis.speak(u);
+  });
+  // Poll instead of trusting onend (it doesn't always fire).
+  const started = Date.now();
+  const check = setInterval(() => {
+    if (token !== speakToken) return clearInterval(check);
+    if ((!speechSynthesis.speaking && !speechSynthesis.pending && Date.now() - started > 300) || Date.now() - started > 120000) {
+      clearInterval(check);
+      doneSpeaking();
+    }
+  }, 200);
+}
+function stopSpeaking() { if (!speaking) return; speakToken++; speechSynthesis.cancel(); doneSpeaking(); }
+function doneSpeaking() {
+  speaking = false;
+  renderState();
+  setTimeout(() => { if (!speaking) resumeMic(); }, 450); // let the speaker's tail die out before listening again
 }
 
-// ---- talking to the server ----
-// Streams into a bubble. Returns final text or null. onMeta gets interview info on start/resume.
+// In: Web Speech API (Chrome, Edge, Safari).
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, handsFree = false, pttHeld = false, silenceTimer = null, recBase = "", discardRec = false;
+let recFailures = 0, recErrored = false;
+if (!SR) { $("micBtn").classList.add("hidden"); $("pttHint").classList.add("hidden"); }
+
+function startRec() {
+  if (!SR || rec || speaking || !running) return;
+  const r = new SR();
+  r.continuous = true; r.interimResults = true; r.lang = "en-US";
+  recBase = input.value.trim() ? input.value.trimEnd() + " " : "";
+  discardRec = false; recErrored = false;
+  r.onresult = (e) => {
+    if (discardRec || speaking) return;
+    recFailures = 0;
+    let t = "";
+    for (const res of e.results) t += res[0].transcript;
+    input.value = recBase + t.trimStart();
+    lastTypingAt = Date.now(); autoGrow();
+    if (handsFree) { clearTimeout(silenceTimer); silenceTimer = setTimeout(autoSend, 1700); }
+  };
+  r.onerror = (e) => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      setHandsFree(false);
+      addMsg("error", "Microphone access is blocked. Allow it in the browser's site settings, then try again.", { save: false });
+    } else if (e.error !== "no-speech" && e.error !== "aborted") {
+      recErrored = true; // audio-capture, network, ...
+    }
+  };
+  r.onend = () => {
+    if (rec === r) rec = null;
+    renderState();
+    if (pttHeld === "send") { pttHeld = false; if (input.value.trim()) sendMessage(); }
+    if (!handsFree || !running || speaking) return;
+    if (recErrored && ++recFailures >= 5) {
+      recFailures = 0; setHandsFree(false);
+      addMsg("error", "The mic keeps failing (no input device, or the speech service is unreachable), so hands-free is off.", { save: false });
+      return;
+    }
+    const delay = recErrored ? Math.min(8000, 500 * 2 ** recFailures) : 250;
+    setTimeout(() => { if (handsFree && !rec && !speaking) startRec(); }, delay);
+  };
+  try { r.start(); rec = r; } catch { rec = null; }
+  renderState();
+}
+// Kill the mic now and throw away anything it half-heard.
+function muteMic() {
+  clearTimeout(silenceTimer);
+  if (!rec) return;
+  discardRec = true;
+  const r = rec; rec = null;
+  try { r.abort(); } catch {}  // words already heard were yours; anything after this is ignored
+}
+function resumeMic() {
+  if (!handsFree || !running || speaking) return;
+  startRec();
+  if (input.value.trim()) silenceTimer = setTimeout(autoSend, 2500); // finish a sentence cut off by the interviewer
+}
+
+function autoSend() {
+  if (!handsFree || !running || speaking) return;
+  if (!input.value.trim()) return;
+  if (busy) { silenceTimer = setTimeout(autoSend, 500); return; } // wait for the current reply
+  sendMessage();
+}
+
+function setHandsFree(on) {
+  handsFree = on && !!SR;
+  localStorage.setItem("sdmi-handsfree", handsFree ? "1" : "0");
+  if (handsFree) { if (running) startRec(); }
+  else { clearTimeout(silenceTimer); if (rec) { const r = rec; rec = null; try { r.stop(); } catch {} } }
+  renderState();
+}
+$("micBtn").onclick = () => setHandsFree(!handsFree);
+
+// Push-to-talk when hands-free is off: hold Space over the board.
+document.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || e.repeat || handsFree || !running || ["TEXTAREA", "INPUT", "SELECT"].includes(e.target.tagName)) return;
+  e.preventDefault();
+  stopSpeaking();
+  pttHeld = true; startRec();
+});
+document.addEventListener("keyup", (e) => {
+  if (e.code !== "Space" || !pttHeld) return;
+  e.preventDefault();
+  setTimeout(() => { pttHeld = "send"; if (rec) rec.stop(); else { pttHeld = false; } }, 350);
+});
+
+// =====================================================================
+// Talking to the server
+// =====================================================================
 async function turn(payload, { bubbleClass = "ai", stream = true, onMeta } = {}) {
   let bubble = stream ? typingBubble() : null, text = "";
   try {
@@ -575,16 +827,20 @@ async function turn(payload, { bubbleClass = "ai", stream = true, onMeta } = {})
     return final;
   } catch (err) {
     if (bubble) bubble.remove();
-    addMsg("error", "⚠︎ " + err.message, { save: false });
+    addMsg("error", err.message, { save: false });
     return null;
   }
 }
 
 function beginLocal(meta) {
-  current = { id: meta.id, question: meta.question, interviewer: meta.interviewer, startedAt: meta.startedAt, messages: current?.messages || [], cues: current?.cues || {} };
+  current = {
+    id: meta.id, question: meta.question, interviewer: meta.interviewer, role: meta.role,
+    mode: meta.mode || "full", limitSec: meta.limitSec || 2700, startedAt: meta.startedAt,
+    messages: current?.messages || [], cues: current?.cues || {},
+  };
   startedAt = meta.startedAt;
-  $("questionLabel").textContent = meta.question;
-  setInterviewer(meta.interviewer);
+  setQuestion(meta.question, current.mode);
+  setInterviewer(meta.interviewer, meta.role);
   persist();
 }
 
@@ -592,24 +848,27 @@ async function startInterview() {
   $("startOverlay").classList.add("hidden");
   messagesEl.innerHTML = "";
   if (shapes.length) { commit(); shapes = []; selected = -1; changed(); }
-  current = null; running = true; ended = false; frozenElapsed = null; startedAt = Date.now();
+  current = null; running = true; ended = false; frozenElapsed = null; autoEndFailed = false; startedAt = Date.now();
   lastGlancedVersion = boardVersion; lastActivityAt = Date.now();
-  $("questionLabel").textContent = "Connecting…";
+  setQuestion("Connecting", mode);
   setInterviewer(null);
-  setBusy(true, "Joining the call…");
-  const reply = await turn({ kind: "start", question: $("questionSelect").value }, { onMeta: beginLocal });
-  if (!current) { running = false; setBusy(false); $("startOverlay").classList.remove("hidden"); return; }
+  setBusy(true);
+  const reply = await turn({ kind: "start", mode, question: $("questionSelect").value }, { onMeta: beginLocal });
+  if (!current) { running = false; setBusy(false); showStart(); return; }
   lastInterviewerAt = Date.now();
   setBusy(false);
+  if (handsFree) startRec();
   if (reply) speak(reply);
-  if (!textBox && boardVersion === lastGlancedVersion && (document.activeElement === document.body || !document.activeElement)) input.focus();
+  if (!handsFree && !textBox && boardVersion === lastGlancedVersion && (document.activeElement === document.body || !document.activeElement)) input.focus();
 }
 
 async function sendMessage() {
   const text = input.value.trim();
   if (!text || busy || !running) return;
-  input.value = ""; autoGrow();
-  speechSynthesis?.cancel();
+  clearTimeout(silenceTimer);
+  if (rec && handsFree) { discardRec = true; const r = rec; rec = null; try { r.abort(); } catch {} } // fresh mic session for the next turn
+  input.value = ""; recBase = ""; autoGrow();
+  stopSpeaking();
   addMsg("me", text);
   setBusy(true);
   lastGlancedVersion = boardVersion; lastActivityAt = Date.now();
@@ -623,42 +882,51 @@ async function endInterview(auto = false) {
   if (!running || busy) return;
   if (!auto && !confirm("End the interview and get feedback?")) return;
   frozenElapsed = elapsed();
+  muteMic();
+  const lastWords = input.value.trim(); // a sentence cut off by the clock still counts
+  if (lastWords) { addMsg("me", lastWords); input.value = ""; autoGrow(); }
   running = false; ended = true;
-  speechSynthesis?.cancel();
-  if (auto) addMsg("ai", "Okay, that's time! Thanks so much, give me a moment to put my thoughts together.", { save: false });
-  setBusy(true, "Writing feedback…");
+  stopSpeaking();
+  if (auto) addMsg("ai", "Okay, that's time. Thanks! Give me a minute to write up my thoughts.", { save: false });
+  setBusy(true);
+  const fb = await turn({ kind: "end", text: lastWords, image: snapshot() }, { bubbleClass: "ai feedback" });
+  if (fb == null) { // keep the interview so they can retry or reload to reconnect
+    running = true; ended = false; frozenElapsed = null; persist();
+    if (auto) autoEndFailed = true; // don't hammer a broken server from the clock loop
+    addMsg("system", "Feedback didn't come through. Press End again, or reload to reconnect.", { save: false });
+    setBusy(false);
+    return;
+  }
   clearPersisted();
-  await turn({ kind: "end", image: snapshot() }, { bubbleClass: "ai feedback" });
-  setBusy(false, "Interview finished");
+  setBusy(false);
 }
 
 // Hidden "interviewer looks up" turns. PASS replies are never shown.
 async function hiddenTurn(payload) {
-  busy = true; sendBtn.disabled = true; $("glanceDot").classList.add("on");
+  glancing = true; setBusy(true); $("glanceDot").classList.add("on");
   const reply = await turn(payload, { stream: false });
-  $("glanceDot").classList.remove("on");
+  $("glanceDot").classList.remove("on"); glancing = false;
   lastInterviewerAt = Date.now();
   setBusy(false);
-  if (reply && !/^PASS\b/i.test(reply)) { addMsg("ai glance", reply); speak(reply); }
+  if (reply && !/^PASS\b/i.test(reply)) { addMsg("ai glance-msg", reply); speak(reply); }
 }
 
 // The interviewer's attention loop: glances at the board, checks in when you go quiet, watches the clock.
-setInterval(async () => {
-  if (!running || busy || document.hidden || listening) return;
-  const now = Date.now(), el = elapsed();
-  const typing = now - lastTypingAt < 8000 || input.value.trim();
+setInterval(() => {
+  if (!running || busy || speaking || document.hidden || pttHeld) return;
+  const now = Date.now(), el = elapsed(), lim = limitSec();
+  const talking = now - lastTypingAt < 8000 || input.value.trim();
 
-  if (el >= LIMIT) return endInterview(true);
-  for (const mark of [30 * 60, 40 * 60]) {
-    if (el >= mark && !current.cues[mark] && !typing) { current.cues[mark] = true; persist(); return hiddenTurn({ kind: "time" }); }
+  if (el >= lim) { if (!autoEndFailed) endInterview(true); return; }
+  const marks = lim <= 900 ? [lim - 360, lim - 150] : [lim - 900, lim - 300];
+  for (const mark of marks) {
+    if (el >= mark && !current.cues[mark] && !talking) { current.cues[mark] = true; persist(); return hiddenTurn({ kind: "time" }); }
   }
-  if (typing) return;
-  // Glance when they pause after drawing something new.
+  if (talking) return;
   if (boardVersion !== lastGlancedVersion && now - lastBoardChange > 6000 && now - lastInterviewerAt > 50000) {
     lastGlancedVersion = boardVersion;
     return hiddenTurn({ kind: "glance", image: snapshot() });
   }
-  // Check in after a long silence (no typing, drawing, or messages).
   const quiet = now - Math.max(lastActivityAt, lastTypingAt, lastInterviewerAt);
   if (quiet > 150000) {
     lastActivityAt = now;
@@ -667,81 +935,76 @@ setInterval(async () => {
 }, 4000);
 
 // ---- composer ----
-function autoGrow() { input.style.height = "auto"; input.style.height = Math.min(140, input.scrollHeight) + "px"; }
-input.addEventListener("input", () => { lastTypingAt = Date.now(); autoGrow(); });
+function autoGrow() { input.style.height = "auto"; input.style.height = Math.min(150, input.scrollHeight) + "px"; }
+input.addEventListener("input", () => {
+  lastTypingAt = Date.now(); autoGrow();
+  if (handsFree && rec) { // they're typing: restart the mic session so speech appends to the edit instead of overwriting it
+    clearTimeout(silenceTimer);
+    discardRec = true; const r = rec; rec = null; try { r.abort(); } catch {}
+  }
+});
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
 sendBtn.onclick = sendMessage;
 $("startBtn").onclick = startInterview;
 $("endBtn").onclick = () => endInterview(false);
 $("newBtn").onclick = () => {
-  if (running && !confirm("Abandon this interview and start a new one?")) return;
+  if (running && !confirm("Leave this interview and start a new one?")) return;
+  muteMic(); stopSpeaking();
   running = false; ended = false; frozenElapsed = null; current = null; clearPersisted(); setBusy(false);
   showStart();
 };
-$("ttsBtn").onclick = () => { tts = !tts; localStorage.setItem("sdmi-tts", tts ? "1" : "0"); $("ttsBtn").classList.toggle("on", tts); if (!tts) speechSynthesis?.cancel(); };
+$("ttsBtn").onclick = () => {
+  tts = !tts; localStorage.setItem("sdmi-tts", tts ? "1" : "0");
+  $("ttsBtn").classList.toggle("on", tts);
+  if (!tts) stopSpeaking();
+};
 
-// ---- voice in: mic button dictates into the box; hold Space on the board to talk and send ----
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, listening = false, pttSend = false;
-if (!SR) { $("micBtn").classList.add("hidden"); $("pttHint").classList.add("hidden"); }
-function startListening(autoSend) {
-  if (!SR || !running || rec) return;
-  speechSynthesis?.cancel();               // talking over the interviewer stops them, like real life
-  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
-  pttSend = autoSend; listening = true;
-  const base = input.value ? input.value.trimEnd() + " " : "";
-  rec.onresult = (e) => { let t = ""; for (const r of e.results) t += r[0].transcript; input.value = base + t; lastTypingAt = Date.now(); autoGrow(); };
-  rec.onend = () => {
-    rec = null; listening = false; $("micBtn").classList.remove("rec"); statusEl.textContent = running ? "In interview" : statusEl.textContent;
-    if (pttSend && input.value.trim()) sendMessage();
-  };
-  rec.onerror = (e) => { if (e.error === "not-allowed") addMsg("error", "⚠︎ Microphone access was blocked.", { save: false }); };
-  rec.start(); $("micBtn").classList.add("rec"); statusEl.textContent = "Listening…";
+// =====================================================================
+// Start screen + history
+// =====================================================================
+function fillQuestions() {
+  const sel = $("questionSelect"), list = questions[mode] || [];
+  sel.innerHTML = `<option value="">Surprise me (one you haven't done)</option>` + list.map((q) => `<option value="${esc(q)}">${esc(q)}</option>`).join("");
+  document.querySelectorAll(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
 }
-function stopListening() { if (rec) rec.stop(); }
-$("micBtn").onclick = () => rec ? stopListening() : startListening(false);
-document.addEventListener("keydown", (e) => {
-  if (e.code !== "Space" || e.repeat || ["TEXTAREA", "INPUT", "SELECT"].includes(e.target.tagName)) return;
-  if (!running) return;
-  e.preventDefault(); startListening(true);
-});
-document.addEventListener("keyup", (e) => { if (e.code === "Space" && rec && pttSend) { e.preventDefault(); setTimeout(stopListening, 350); } });
+document.querySelectorAll(".mode").forEach((b) => b.onclick = () => { mode = b.dataset.mode; localStorage.setItem("sdmi-mode", mode); fillQuestions(); });
+fetch("/api/questions").then((r) => r.json()).then((q) => { questions = Array.isArray(q) ? { full: q, quick: q } : q; fillQuestions(); });
 
-// ---- start screen + history ----
 async function showStart() {
   $("startOverlay").classList.remove("hidden");
-  const hist = await fetch("/api/history").then(r => r.json()).catch(() => []);
-  const done = hist.filter(h => h.status === "completed");
-  const el = $("pastSummary");
-  if (!done.length) { el.classList.add("hidden"); return; }
+  setQuestion(null); setInterviewer(null); renderState();
+  const hist = await fetch("/api/history").then((r) => r.json()).catch(() => []);
+  const done = hist.filter((h) => h.status === "completed");
+  if (!done.length) return;
   const last = done[0];
-  el.classList.remove("hidden");
-  el.innerHTML = `<div><strong>${done.length}</strong> past interview${done.length > 1 ? "s" : ""}. Last: <strong>${esc(last.verdict || "—")}</strong> on ${esc(last.question.replace(/^Design /, "").replace(/\.$/, ""))}.</div>` +
-    (last.focus_next ? `<div class="focus">Working on: ${esc(last.focus_next)}</div>` : "") +
-    `<div class="muted">Your interviewer reads these notes, so they'll probe your weak spots and won't repeat questions.</div>`;
+  $("pastSummary").innerHTML =
+    `<div class="big">${done.length}</div><p>practice round${done.length > 1 ? "s" : ""} so far</p>` +
+    `<h2>Last time</h2><p>${esc(last.verdict || "No verdict")} on ${esc(last.question.replace(/^Design (a |an |the )?/i, "").replace(/\.$/, ""))}</p>` +
+    (last.focus_next ? `<h2>Working on</h2><p>${esc(last.focus_next)}</p>` : "") +
+    `<p class="muted">Your interviewer reads these notes, so expect them to probe your weak spots.</p>`;
 }
-const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 async function openHistory() {
   $("historyModal").classList.remove("hidden");
   const list = $("historyList"), detail = $("historyDetail");
-  detail.innerHTML = '<div class="muted">Pick an interview.</div>';
-  const hist = await fetch("/api/history").then(r => r.json());
-  if (!hist.length) { list.innerHTML = '<div class="muted pad">No interviews yet.</div>'; return; }
+  detail.innerHTML = '<div class="empty-state">Pick an interview to see the board, feedback and transcript.</div>';
+  const hist = await fetch("/api/history").then((r) => r.json());
+  if (!hist.length) { list.innerHTML = '<div class="empty-state">No interviews yet. Finish one and it shows up here.</div>'; return; }
   list.innerHTML = "";
   for (const h of hist) {
     const b = document.createElement("button");
     b.className = "hist-item";
     const date = new Date(h.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    b.innerHTML = `<div class="q">${esc(h.question)}</div><div class="meta">${date} · ${esc(h.interviewer)} · ${h.durationSec ? fmt(h.durationSec) : "—"} · <span class="tag ${h.status}">${esc(h.status === "completed" ? (h.verdict || "done") : h.status)}</span></div>`;
+    const v = h.status === "completed" ? (h.verdict || "Finished") : "Left early";
+    b.innerHTML = `<div class="q">${esc(h.question)}</div><div class="meta"><span class="verdict">${esc(v)}</span>, ${date} with ${esc(h.interviewer)}${h.durationSec ? `, ${fmt(h.durationSec)}` : ""}</div>`;
     b.onclick = async () => {
-      [...list.children].forEach(c => c.classList.remove("active")); b.classList.add("active");
-      const d = await fetch(`/api/history/${h.id}`).then(r => r.json());
+      [...list.children].forEach((c) => c.classList.remove("active")); b.classList.add("active");
+      const d = await fetch(`/api/history/${h.id}`).then((r) => r.json());
       detail.innerHTML =
-        `<h3>${esc(d.question)}</h3><div class="muted">${new Date(d.startedAt).toLocaleString()} · with ${esc(d.persona.name)}</div>` +
+        `<h3>${esc(d.question)}</h3><div class="sub">${new Date(d.startedAt).toLocaleString()}, ${d.mode === "quick" ? "quick warm-up" : "full interview"} with ${esc(d.persona.name)}</div>` +
         (d.hasBoard ? `<img class="board-img" src="/history/${d.id}.png" alt="Final whiteboard">` : "") +
         (d.feedback ? `<div class="msg feedback">${mdLite(d.feedback)}</div>` : "") +
-        `<details><summary>Transcript (${d.transcript.length} messages)</summary>${d.transcript.map(t => `<p><strong>${t.role === "candidate" ? "You" : esc(d.persona.name)}:</strong> ${esc(t.text)}</p>`).join("")}</details>` +
+        `<details><summary>Transcript (${d.transcript.length} messages)</summary>${d.transcript.map((t) => `<p><strong>${t.role === "candidate" ? "You" : esc(d.persona.name)}:</strong> ${esc(t.text)}</p>`).join("")}</details>` +
         `<button class="btn danger" id="delHist">Delete this interview</button>`;
       $("delHist").onclick = async () => { if (!confirm("Delete this interview from your history?")) return; await fetch(`/api/history/${h.id}`, { method: "DELETE" }); openHistory(); };
     };
@@ -751,26 +1014,34 @@ async function openHistory() {
 $("historyBtn").onclick = openHistory;
 $("historyClose").onclick = () => $("historyModal").classList.add("hidden");
 $("historyModal").onclick = (e) => { if (e.target.id === "historyModal") $("historyModal").classList.add("hidden"); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("historyModal").classList.add("hidden"); });
 
-// ---- boot: resume an interview in progress after a refresh or server restart ----
+// =====================================================================
+// Boot: resume an interview in progress after a refresh or server restart
+// =====================================================================
 (async function boot() {
+  handsFree = localStorage.getItem("sdmi-handsfree") === "1" && !!SR;
+  renderState();
   try { const b = JSON.parse(localStorage.getItem("sdmi-board") || "[]"); if (Array.isArray(b) && b.length) { shapes = b; render(); } } catch {}
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem("sdmi-current") || "null"); } catch {}
   if (!saved || !saved.id) return showStart();
 
   current = saved; running = true; ended = false; startedAt = saved.startedAt;
+  current.limitSec = current.limitSec || 2700; current.mode = current.mode || "full"; current.cues = current.cues || {};
   lastGlancedVersion = boardVersion; lastActivityAt = lastInterviewerAt = Date.now();
   $("startOverlay").classList.add("hidden");
-  $("questionLabel").textContent = saved.question; setInterviewer(saved.interviewer);
+  setQuestion(saved.question, current.mode); setInterviewer(saved.interviewer, saved.role);
+  messagesEl.innerHTML = "";
   for (const m of saved.messages) addMsg(m.cls, m.text, { save: false });
 
-  const state = await fetch("/api/state").then(r => r.json()).catch(() => ({}));
-  if (state.id === saved.id) { setBusy(false); return; }   // server still has the call open
-  setBusy(true, "Reconnecting…");
+  const state = await fetch("/api/state").then((r) => r.json()).catch(() => ({}));
+  if (state.id === saved.id) { setBusy(false); if (handsFree) startRec(); return; }  // the call is still open
+  setBusy(true);
   const reply = await turn({ kind: "resume", id: saved.id, image: snapshot() }, { onMeta: beginLocal });
   if (reply == null) { running = false; clearPersisted(); setBusy(false); return showStart(); }
   setBusy(false);
+  if (handsFree) startRec();
   speak(reply);
 })();
 </script>
