@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>System Design Mock Interview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --ink: #1d1d1f;
+    --muted: #6e6e73;
+    --line: #e4e4e7;
+    --bg: #fafaf9;
+    --panel: #ffffff;
+    --accent: #2563eb;
+    --accent-soft: #eff4ff;
+    --danger: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  button { font: inherit; cursor: pointer; }
+
+  .app { display: grid; grid-template-rows: 52px 1fr; height: 100vh; }
+  header { display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header .brand { font-weight: 650; letter-spacing: -0.01em; }
+  header .question { flex: 1; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .timer { font-variant-numeric: tabular-nums; font-size: 14px; padding: 4px 10px; border-radius: 999px; background: #f4f4f5; }
+  .timer.late { background: #fef2f2; color: var(--danger); }
+  .btn { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+  .btn:hover { background: #f4f4f5; }
+  .btn.primary { background: var(--ink); color: white; border-color: var(--ink); }
+  .btn.primary:hover { background: #333; }
+  .btn:disabled { opacity: .45; cursor: default; }
+
+  main { display: grid; grid-template-columns: 1fr 400px; min-height: 0; }
+
+  /* Whiteboard */
+  .board { position: relative; overflow: hidden; background: white;
+    background-image: radial-gradient(#d9d9de 1px, transparent 1px); background-size: 22px 22px; }
+  .board canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .toolbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 4px 16px rgba(0,0,0,.06); z-index: 2; }
+  .tool { width: 36px; height: 36px; border: 0; background: transparent; border-radius: 8px; display: grid; place-items: center; color: var(--ink); position: relative; }
+  .tool:hover { background: #f4f4f5; }
+  .tool.active { background: var(--accent-soft); color: var(--accent); }
+  .tool svg { width: 19px; height: 19px; }
+  .tool .key { position: absolute; right: 3px; bottom: 1px; font-size: 9px; color: var(--muted); }
+  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px var(--line); margin: 0 3px; padding: 0; }
+  .swatch.active { box-shadow: 0 0 0 2px var(--ink); }
+  .hint { position: absolute; bottom: 12px; left: 14px; font-size: 12px; color: var(--muted); z-index: 2; pointer-events: none; }
+  .text-input { position: absolute; z-index: 3; border: 1px dashed var(--accent); outline: none; background: rgba(255,255,255,.9);
+    font: 18px -apple-system, BlinkMacSystemFont, "Inter", sans-serif; padding: 0; margin: 0; resize: none; overflow: hidden; line-height: 1.25; min-width: 40px; }
+  .glance-dot { position: absolute; top: 18px; right: 16px; z-index: 2; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; opacity: 0; transition: opacity .3s; }
+  .glance-dot.on { opacity: 1; }
+  .glance-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+
+  /* Chat */
+  .chat { display: grid; grid-template-rows: auto 1fr auto; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
+  .chat-head { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #c7d2fe, #fde68a); display: grid; place-items: center; font-weight: 600; font-size: 14px; }
+  .chat-head .who { font-weight: 600; font-size: 14px; }
+  .chat-head .status { font-size: 12px; color: var(--muted); }
+  .chat-head .spacer { flex: 1; }
+  .icon-btn { border: 0; background: transparent; color: var(--muted); padding: 6px; border-radius: 6px; display: grid; place-items: center; }
+  .icon-btn:hover { background: #f4f4f5; color: var(--ink); }
+  .icon-btn.on { color: var(--accent); }
+  .icon-btn svg { width: 18px; height: 18px; }
+
+  .messages { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.ai { background: #f4f4f5; align-self: flex-start; border-bottom-left-radius: 4px; }
+  .msg.me { background: var(--accent); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+  .msg.glance { border: 1px solid #fde68a; background: #fffbeb; }
+  .msg.glance::before { content: "Looking at your board…"; display: block; font-size: 11px; color: #b45309; margin-bottom: 3px; }
+  .msg.feedback { max-width: 100%; background: white; border: 1px solid var(--line); white-space: normal; }
+  .msg.feedback p { margin: 0 0 8px; } .msg.feedback ul { margin: 0 0 8px; padding-left: 18px; }
+  .msg.error { background: #fef2f2; color: var(--danger); align-self: center; font-size: 13px; }
+  .typing { display: inline-flex; gap: 4px; }
+  .typing i { width: 6px; height: 6px; border-radius: 50%; background: #a1a1aa; animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25 } 40% { opacity: 1 } }
+
+  .composer { border-top: 1px solid var(--line); padding: 10px; display: flex; gap: 8px; align-items: flex-end; }
+  .composer textarea { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 14.5px; max-height: 140px; outline: none; }
+  .composer textarea:focus { border-color: var(--accent); }
+  .mic.rec { color: var(--danger); }
+
+  /* Start screen */
+  .overlay { position: fixed; inset: 0; background: rgba(250,250,249,.85); backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 10; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; width: min(520px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.08); }
+  .card h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
+  .card p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .card select { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line); font: inherit; margin-bottom: 16px; background: white; }
+  .card .row { display: flex; gap: 8px; justify-content: flex-end; }
+  .hidden { display: none !important; }
+  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+  .past { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; margin-bottom: 14px; }
+  .past .focus { margin-top: 4px; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .pad { padding: 12px; }
+  .btn.danger { color: var(--danger); margin-top: 12px; }
+  .card.history { width: min(1000px, 94vw); height: min(720px, 90vh); padding: 0; display: flex; flex-direction: column; }
+  .history-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .history-head h1 { margin: 0; font-size: 18px; }
+  .history-body { display: grid; grid-template-columns: 320px 1fr; flex: 1; min-height: 0; }
+  .history-list { border-right: 1px solid var(--line); overflow-y: auto; }
+  .hist-item { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: white; padding: 12px 16px; }
+  .hist-item:hover { background: #f8fafc; } .hist-item.active { background: var(--accent-soft); }
+  .hist-item .q { font-size: 14px; font-weight: 550; margin-bottom: 3px; }
+  .hist-item .meta { font-size: 12px; color: var(--muted); }
+  .tag { padding: 1px 6px; border-radius: 999px; background: #f4f4f5; }
+  .tag.abandoned { background: #fef3c7; }
+  .history-detail { overflow-y: auto; padding: 20px; }
+  .history-detail h3 { margin: 0 0 4px; }
+  .board-img { display: block; max-width: 100%; max-height: 320px; border: 1px solid var(--line); border-radius: 10px; margin: 14px 0; }
+  .history-detail .msg.feedback { max-width: 100%; border-radius: 12px; margin-bottom: 12px; }
+  .history-detail details { font-size: 14px; } .history-detail details p { margin: 6px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">Mock System Design</div>
+    <div class="question" id="questionLabel">No interview running</div>
+    <div class="timer" id="timer">0:00 / 45:00</div>
+    <button class="btn" id="historyBtn">History</button>
+    <button class="btn" id="newBtn">New interview</button>
+    <button class="btn primary" id="endBtn" disabled>End &amp; get feedback</button>
+  </header>
+  <main>
+    <section class="board" id="board">
+      <div class="toolbar" id="toolbar"></div>
+      <div class="glance-dot" id="glanceDot">Interviewer is looking at your board</div>
+      <canvas id="canvas"></canvas>
+      <div class="hint">Scroll to pan · V then double-click to add text · ⌘Z undo · Delete removes selection<span id="pttHint"> · Hold Space to talk</span></div>
+    </section>
+    <aside class="chat">
+      <div class="chat-head">
+        <div class="avatar" id="avatar">?</div>
+        <div>
+          <div class="who" id="whoName">Interviewer</div>
+          <div class="status" id="status">Waiting to start</div>
+        </div>
+        <div class="spacer"></div>
+        <button class="icon-btn" id="ttsBtn" title="Read interviewer replies aloud">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+        </button>
+      </div>
+      <div class="messages" id="messages"></div>
+      <div class="composer">
+        <textarea id="input" rows="1" placeholder="Talk to your interviewer…" disabled></textarea>
+        <button class="icon-btn mic" id="micBtn" title="Dictate (Chrome)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v5"/></svg>
+        </button>
+        <button class="btn primary" id="sendBtn" disabled>Send</button>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <h1>System design mock interview</h1>
+    <p>Intern-level, 45 minutes. Your interviewer gives you a deliberately vague problem: ask clarifying questions, sketch your design on the whiteboard, and talk it through. They can see your board, may chime in while you draw, and will keep an eye on the clock. Hold <kbd>Space</kbd> over the board to talk instead of typing.</p>
+    <div class="past hidden" id="pastSummary"></div>
+    <select id="questionSelect"><option value="">🎲 Surprise me (a question you haven't done)</option></select>
+    <div class="row">
+      <button class="btn primary" id="startBtn">Start interview</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="historyModal">
+  <div class="card history">
+    <div class="history-head"><h1>Past interviews</h1><button class="btn" id="historyClose">Close</button></div>
+    <div class="history-body">
+      <div class="history-list" id="historyList"></div>
+      <div class="history-detail" id="historyDetail"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// Whiteboard
+// =====================================================================
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const boardEl = document.getElementById("board");
+
+const ICONS = {
+  select: '<path d="M4 3l7 17 2.5-7.5L21 10z"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  rect: '<rect x="3" y="5" width="18" height="14" rx="2"/>',
+  db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/>',
+  arrow: '<path d="M5 19 19 5"/><path d="M9 5h10v10"/>',
+  text: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
+  eraser: '<path d="m7 21-4-4 10-10 7 7-7 7Z"/><path d="M14 21H7"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
+};
+const TOOLS = [["select","V"],["pen","P"],["rect","R"],["db","D"],["arrow","A"],["text","T"],["eraser","E"]];
+const COLORS = ["#1d1d1f", "#2563eb", "#dc2626", "#16a34a"];
+
+let tool = "pen", color = COLORS[0];
+let shapes = [];
+let undoStack = [], redoStack = [];
+let view = { x: 0, y: 0 };
+let drawing = null;            // shape being drawn
+let dragging = null;           // { idx, lastX, lastY }
+let selected = -1;
+let boardVersion = 0, lastBoardChange = 0;
+
+function svg(name) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`; }
+
+function buildToolbar() {
+  const tb = document.getElementById("toolbar");
+  tb.innerHTML = "";
+  for (const [t, k] of TOOLS) {
+    const b = document.createElement("button");
+    b.className = "tool" + (t === tool ? " active" : "");
+    b.title = `${t === "db" ? "Database" : t[0].toUpperCase() + t.slice(1)} (${k})`;
+    b.innerHTML = svg(t) + `<span class="key">${k}</span>`;
+    b.onclick = () => setTool(t);
+    tb.appendChild(b);
+  }
+  tb.appendChild(Object.assign(document.createElement("div"), { className: "sep" }));
+  for (const c of COLORS) {
+    const b = document.createElement("button");
+    b.className = "swatch" + (c === color ? " active" : "");
+    b.style.background = c;
+    b.onclick = () => { color = c; if (selected >= 0) { commit(); shapes[selected].color = c; changed(); } buildToolbar(); };
+    tb.appendChild(b);
+  }
+  tb.appendChild(Object.assign(document.createElement("div"), { className: "sep" }));
+  for (const [name, fn, title] of [["undo", undo, "Undo (⌘Z)"], ["redo", redo, "Redo (⇧⌘Z)"], ["trash", clearBoard, "Clear board"]]) {
+    const b = document.createElement("button");
+    b.className = "tool"; b.title = title; b.innerHTML = svg(name); b.onclick = fn;
+    tb.appendChild(b);
+  }
+}
+function setTool(t) { tool = t; if (t !== "select") selected = -1; buildToolbar(); render(); canvas.style.cursor = t === "select" ? "default" : t === "text" ? "text" : "crosshair"; }
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const r = boardEl.getBoundingClientRect();
+  canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  render();
+}
+window.addEventListener("resize", resize);
+
+// ---- drawing primitives ----
+function norm(s) { return { x: Math.min(s.x1, s.x2), y: Math.min(s.y1, s.y2), w: Math.abs(s.x2 - s.x1), h: Math.abs(s.y2 - s.y1) }; }
+
+function drawShape(c, s) {
+  c.strokeStyle = s.color; c.fillStyle = s.color; c.lineWidth = 2.2; c.lineCap = "round"; c.lineJoin = "round";
+  if (s.type === "pen") {
+    c.beginPath();
+    s.pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+    if (s.pts.length === 1) c.lineTo(s.pts[0][0] + .1, s.pts[0][1]);
+    c.stroke();
+  } else if (s.type === "rect") {
+    const r = norm(s);
+    c.beginPath(); c.roundRect(r.x, r.y, r.w, r.h, 6); c.stroke();
+  } else if (s.type === "db") {
+    const r = norm(s), ry = Math.min(12, r.h / 5), cx = r.x + r.w / 2;
+    c.beginPath(); c.ellipse(cx, r.y + ry, r.w / 2, ry, 0, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(r.x, r.y + ry); c.lineTo(r.x, r.y + r.h - ry);
+    c.ellipse(cx, r.y + r.h - ry, r.w / 2, ry, 0, Math.PI, 0, true);
+    c.lineTo(r.x + r.w, r.y + ry); c.stroke();
+  } else if (s.type === "arrow") {
+    c.beginPath(); c.moveTo(s.x1, s.y1); c.lineTo(s.x2, s.y2); c.stroke();
+    const a = Math.atan2(s.y2 - s.y1, s.x2 - s.x1), L = 13;
+    c.beginPath();
+    c.moveTo(s.x2 - L * Math.cos(a - .45), s.y2 - L * Math.sin(a - .45));
+    c.lineTo(s.x2, s.y2);
+    c.lineTo(s.x2 - L * Math.cos(a + .45), s.y2 - L * Math.sin(a + .45));
+    c.stroke();
+  } else if (s.type === "text") {
+    c.font = '18px -apple-system, BlinkMacSystemFont, "Inter", sans-serif'; c.textBaseline = "top";
+    s.text.split("\n").forEach((line, i) => c.fillText(line, s.x, s.y + i * 22.5));
+  }
+}
+
+function bbox(s) {
+  if (s.type === "pen") {
+    const xs = s.pts.map(p => p[0]), ys = s.pts.map(p => p[1]);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  }
+  if (s.type === "text") {
+    ctx.font = '18px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+    const lines = s.text.split("\n");
+    return { x: s.x, y: s.y, w: Math.max(...lines.map(l => ctx.measureText(l).width)), h: lines.length * 22.5 };
+  }
+  return norm(s);
+}
+
+function segDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+  let t = l2 ? ((px - x1) * dx + (py - y1) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+function hit(s, x, y, tol = 8) {
+  if (s.type === "pen") { for (let i = 0; i < s.pts.length; i++) { const a = s.pts[i], b = s.pts[i + 1] || a; if (segDist(x, y, a[0], a[1], b[0], b[1]) < tol) return true; } return false; }
+  if (s.type === "arrow") return segDist(x, y, s.x1, s.y1, s.x2, s.y2) < tol;
+  const r = bbox(s);
+  return x >= r.x - tol && x <= r.x + r.w + tol && y >= r.y - tol && y <= r.y + r.h + tol;
+}
+function topHit(x, y) { for (let i = shapes.length - 1; i >= 0; i--) if (hit(shapes[i], x, y)) return i; return -1; }
+
+function render() {
+  const r = boardEl.getBoundingClientRect();
+  ctx.clearRect(0, 0, r.width, r.height);
+  boardEl.style.backgroundPosition = `${-view.x}px ${-view.y}px`;
+  ctx.save(); ctx.translate(-view.x, -view.y);
+  for (const s of shapes) drawShape(ctx, s);
+  if (drawing) drawShape(ctx, drawing);
+  if (selected >= 0 && shapes[selected]) {
+    const b = bbox(shapes[selected]);
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = "#2563eb"; ctx.lineWidth = 1;
+    ctx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ---- history ----
+function commit() { undoStack.push(JSON.stringify(shapes)); if (undoStack.length > 200) undoStack.shift(); redoStack = []; }
+function changed() { boardVersion++; lastBoardChange = Date.now(); render(); persistBoard(); }
+function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(shapes)); shapes = JSON.parse(undoStack.pop()); selected = -1; changed(); }
+function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(shapes)); shapes = JSON.parse(redoStack.pop()); selected = -1; changed(); }
+function clearBoard() { if (!shapes.length || !confirm("Clear the whole board?")) return; commit(); shapes = []; selected = -1; changed(); }
+
+// ---- pointer input ----
+function pos(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left + view.x, y: e.clientY - r.top + view.y }; }
+
+let erasedThisStroke = false;
+canvas.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); // keep focus where we put it (text boxes), not on the canvas
+  if (textBox) { finishText(); return; }
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); // so tool shortcuts work after chatting
+  canvas.setPointerCapture(e.pointerId);
+  const p = pos(e);
+  if (e.button === 1) { dragging = { pan: true, lastX: e.clientX, lastY: e.clientY }; return; }
+  if (tool === "select") {
+    selected = topHit(p.x, p.y);
+    if (selected >= 0) { commit(); dragging = { idx: selected, lastX: p.x, lastY: p.y, moved: false }; }
+    render();
+  } else if (tool === "pen") {
+    drawing = { type: "pen", pts: [[p.x, p.y]], color };
+  } else if (tool === "rect" || tool === "db" || tool === "arrow") {
+    drawing = { type: tool, x1: p.x, y1: p.y, x2: p.x, y2: p.y, color };
+  } else if (tool === "text") {
+    openText(p.x, p.y);
+  } else if (tool === "eraser") {
+    erasedThisStroke = false; eraseAt(p);
+    dragging = { erase: true };
+  }
+});
+canvas.addEventListener("pointermove", (e) => {
+  const p = pos(e);
+  if (dragging && dragging.pan) { view.x -= e.clientX - dragging.lastX; view.y -= e.clientY - dragging.lastY; dragging.lastX = e.clientX; dragging.lastY = e.clientY; render(); return; }
+  if (dragging && dragging.erase) { eraseAt(p); return; }
+  if (dragging && dragging.idx != null) {
+    const s = shapes[dragging.idx], dx = p.x - dragging.lastX, dy = p.y - dragging.lastY;
+    if (s.type === "pen") s.pts = s.pts.map(([x, y]) => [x + dx, y + dy]);
+    else if (s.type === "text") { s.x += dx; s.y += dy; }
+    else { s.x1 += dx; s.x2 += dx; s.y1 += dy; s.y2 += dy; }
+    dragging.lastX = p.x; dragging.lastY = p.y; dragging.moved = true;
+    render(); return;
+  }
+  if (!drawing) return;
+  if (drawing.type === "pen") drawing.pts.push([p.x, p.y]);
+  else {
+    drawing.x2 = p.x; drawing.y2 = p.y;
+    if (e.shiftKey && drawing.type !== "arrow") { const d = Math.max(Math.abs(p.x - drawing.x1), Math.abs(p.y - drawing.y1)); drawing.x2 = drawing.x1 + Math.sign(p.x - drawing.x1) * d; drawing.y2 = drawing.y1 + Math.sign(p.y - drawing.y1) * d; }
+  }
+  render();
+});
+canvas.addEventListener("pointerup", () => {
+  if (dragging) {
+    if (dragging.idx != null) { if (dragging.moved) changed(); else undoStack.pop(); }
+    dragging = null; return;
+  }
+  if (!drawing) return;
+  const d = drawing; drawing = null;
+  const tiny = d.type !== "pen" && Math.hypot(d.x2 - d.x1, d.y2 - d.y1) < 6;
+  if (tiny) { render(); return; }
+  commit(); shapes.push(d); changed();
+});
+canvas.addEventListener("dblclick", (e) => { if (tool !== "select") return; const p = pos(e); openText(p.x - 4, p.y - 11); });
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); view.x += e.deltaX; view.y += e.deltaY; render(); }, { passive: false });
+
+function eraseAt(p) {
+  const i = topHit(p.x, p.y);
+  if (i < 0) return;
+  if (!erasedThisStroke) { commit(); erasedThisStroke = true; }
+  shapes.splice(i, 1); selected = -1; changed();
+}
+
+// ---- text ----
+let textBox = null;
+function openText(x, y) {
+  finishText();
+  const ta = document.createElement("textarea");
+  ta.className = "text-input"; ta.rows = 1;
+  ta.style.left = (x - view.x) + "px"; ta.style.top = (y - view.y) + "px"; ta.style.color = color;
+  ta.style.width = "60px"; ta.style.height = "24px";
+  boardEl.appendChild(ta);
+  textBox = { el: ta, x, y };
+  const grow = () => { ta.style.width = "0"; ta.style.width = Math.max(60, ta.scrollWidth + 8) + "px"; ta.style.height = "0"; ta.style.height = ta.scrollHeight + "px"; };
+  ta.addEventListener("input", grow);
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); finishText(); }
+    if (e.key === "Escape") { ta.value = ""; finishText(); }
+    e.stopPropagation();
+  });
+  ta.addEventListener("blur", () => setTimeout(finishText, 0));
+  ta.focus();
+}
+function finishText() {
+  if (!textBox) return;
+  const { el, x, y } = textBox; textBox = null;
+  const t = el.value.replace(/\s+$/, "");
+  el.remove();
+  if (t) { commit(); shapes.push({ type: "text", x, y, text: t, color: el.style.color || color }); changed(); }
+}
+
+// ---- keyboard ----
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  const k = e.key.toLowerCase();
+  if ((e.metaKey || e.ctrlKey) && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.metaKey || e.ctrlKey) && k === "y") { e.preventDefault(); redo(); return; }
+  if ((k === "delete" || k === "backspace") && selected >= 0) { commit(); shapes.splice(selected, 1); selected = -1; changed(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = TOOLS.find(([, key]) => key.toLowerCase() === k);
+  if (t) setTool(t[0]);
+});
+
+// ---- export snapshot for the interviewer ----
+function snapshot() {
+  if (!shapes.length) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const s of shapes) { const b = bbox(s); minX = Math.min(minX, b.x); minY = Math.min(minY, b.y); maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h); }
+  const pad = 30; minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const w = maxX - minX, h = maxY - minY;
+  const scale = Math.min(2, 1568 / Math.max(w, h));  // sharp, but within Claude's image size sweet spot
+  const off = document.createElement("canvas");
+  off.width = Math.max(1, Math.round(w * scale)); off.height = Math.max(1, Math.round(h * scale));
+  const c = off.getContext("2d");
+  c.fillStyle = "white"; c.fillRect(0, 0, off.width, off.height);
+  c.scale(scale, scale); c.translate(-minX, -minY);
+  for (const s of shapes) drawShape(c, s);
+  return off.toDataURL("image/png");
+}
+
+buildToolbar(); resize(); setTool("pen");
+
+// =====================================================================
+// Interview + chat
+// =====================================================================
+const $ = (id) => document.getElementById(id);
+const messagesEl = $("messages"), input = $("input"), sendBtn = $("sendBtn"), statusEl = $("status");
+const LIMIT = 45 * 60;
+let running = false, busy = false, ended = false, startedAt = 0, frozenElapsed = null;
+let current = null;            // { id, question, interviewer, startedAt, messages: [{cls, text}], cues: {} }
+let lastTypingAt = 0, lastInterviewerAt = 0, lastActivityAt = 0, lastGlancedVersion = -1;
+let tts = localStorage.getItem("sdmi-tts") === "1";
+$("ttsBtn").classList.toggle("on", tts);
+
+fetch("/api/questions").then(r => r.json()).then(qs => {
+  for (const q of qs) { const o = document.createElement("option"); o.value = q; o.textContent = q; $("questionSelect").appendChild(o); }
+});
+
+// ---- persistence (survives refreshes; the server resumes the interview) ----
+function persist() {
+  if (current && running) localStorage.setItem("sdmi-current", JSON.stringify(current));
+}
+function persistBoard() { localStorage.setItem("sdmi-board", JSON.stringify(shapes)); lastActivityAt = Date.now(); }
+function clearPersisted() { localStorage.removeItem("sdmi-current"); }
+
+function elapsed() { return ended && frozenElapsed != null ? frozenElapsed : running ? (Date.now() - startedAt) / 1000 : 0; }
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+setInterval(() => {
+  const s = Math.floor(elapsed());
+  $("timer").textContent = `${fmt(s)} / 45:00`;
+  $("timer").classList.toggle("late", s >= 40 * 60);
+}, 500);
+
+function setInterviewer(name) {
+  $("whoName").textContent = name ? `${name} · Interviewer` : "Interviewer";
+  $("avatar").textContent = name ? name[0] : "?";
+}
+
+function setBusy(b, label) {
+  busy = b;
+  statusEl.textContent = label || (b ? "Typing…" : running ? "In interview" : ended ? "Interview finished" : "Waiting to start");
+  sendBtn.disabled = b || !running; input.disabled = !running;
+  $("endBtn").disabled = !running || b;
+}
+
+function addMsg(cls, text, { save = true } = {}) {
+  const el = document.createElement("div");
+  el.className = "msg " + cls;
+  if (text != null) { if (cls.includes("feedback")) el.innerHTML = mdLite(text); else el.textContent = text; }
+  messagesEl.appendChild(el);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  if (save && text != null && current && !cls.includes("error")) { current.messages.push({ cls, text }); persist(); }
+  return el;
+}
+function typingBubble() { const el = addMsg("ai", null); el.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>'; return el; }
+
+function mdLite(s) {
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  let html = "", list = false;
+  for (const raw of s.split("\n")) {
+    const line = raw.trim();
+    const li = line.match(/^[-*•]\s+(.*)/) || line.match(/^\d+\.\s+(.*)/);
+    if (li) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(li[1])}</li>`; continue; }
+    if (list) { html += "</ul>"; list = false; }
+    if (!line) continue;
+    const h = line.match(/^#+\s+(.*)/);
+    html += h ? `<p><strong>${inline(h[1])}</strong></p>` : `<p>${inline(line)}</p>`;
+  }
+  if (list) html += "</ul>";
+  return html;
+}
+
+// ---- voice out ----
+let voice = null;
+function pickVoice() {
+  const vs = (window.speechSynthesis?.getVoices() || []).filter(v => /^en[-_]/i.test(v.lang));
+  for (const re of [/premium/i, /enhanced/i, /Google US English/, /Samantha/, /Daniel/, /Alex/]) { const v = vs.find(v => re.test(v.name)); if (v) return v; }
+  return vs[0] || null;
+}
+if (window.speechSynthesis) { voice = pickVoice(); speechSynthesis.onvoiceschanged = () => { voice = pickVoice(); }; }
+function speak(text) {
+  if (!tts || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/\*\*/g, ""));
+  if (voice) u.voice = voice;
+  u.rate = 1.05; speechSynthesis.speak(u);
+}
+
+// ---- talking to the server ----
+// Streams into a bubble. Returns final text or null. onMeta gets interview info on start/resume.
+async function turn(payload, { bubbleClass = "ai", stream = true, onMeta } = {}) {
+  let bubble = stream ? typingBubble() : null, text = "";
+  try {
+    const res = await fetch("/api/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "", final = null;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (!line.trim()) continue;
+        const ev = JSON.parse(line);
+        if (ev.meta) onMeta && onMeta(ev.meta);
+        else if (ev.delta != null && bubble) { text += ev.delta; bubble.className = "msg " + bubbleClass; bubble.textContent = text; messagesEl.scrollTop = messagesEl.scrollHeight; }
+        else if (ev.error) throw new Error(ev.error);
+        else if (ev.text != null) final = ev.text;
+      }
+    }
+    final = (final ?? text).trim();
+    if (bubble) bubble.remove();
+    if (stream && final) addMsg(bubbleClass, final);
+    return final;
+  } catch (err) {
+    if (bubble) bubble.remove();
+    addMsg("error", "⚠︎ " + err.message, { save: false });
+    return null;
+  }
+}
+
+function beginLocal(meta) {
+  current = { id: meta.id, question: meta.question, interviewer: meta.interviewer, startedAt: meta.startedAt, messages: current?.messages || [], cues: current?.cues || {} };
+  startedAt = meta.startedAt;
+  $("questionLabel").textContent = meta.question;
+  setInterviewer(meta.interviewer);
+  persist();
+}
+
+async function startInterview() {
+  $("startOverlay").classList.add("hidden");
+  messagesEl.innerHTML = "";
+  if (shapes.length) { commit(); shapes = []; selected = -1; changed(); }
+  current = null; running = true; ended = false; frozenElapsed = null; startedAt = Date.now();
+  lastGlancedVersion = boardVersion; lastActivityAt = Date.now();
+  $("questionLabel").textContent = "Connecting…";
+  setInterviewer(null);
+  setBusy(true, "Joining the call…");
+  const reply = await turn({ kind: "start", question: $("questionSelect").value }, { onMeta: beginLocal });
+  if (!current) { running = false; setBusy(false); $("startOverlay").classList.remove("hidden"); return; }
+  lastInterviewerAt = Date.now();
+  setBusy(false);
+  if (reply) speak(reply);
+  if (!textBox && boardVersion === lastGlancedVersion && (document.activeElement === document.body || !document.activeElement)) input.focus();
+}
+
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text || busy || !running) return;
+  input.value = ""; autoGrow();
+  speechSynthesis?.cancel();
+  addMsg("me", text);
+  setBusy(true);
+  lastGlancedVersion = boardVersion; lastActivityAt = Date.now();
+  const reply = await turn({ kind: "message", text, image: snapshot() });
+  lastInterviewerAt = Date.now();
+  setBusy(false);
+  if (reply) speak(reply);
+}
+
+async function endInterview(auto = false) {
+  if (!running || busy) return;
+  if (!auto && !confirm("End the interview and get feedback?")) return;
+  frozenElapsed = elapsed();
+  running = false; ended = true;
+  speechSynthesis?.cancel();
+  if (auto) addMsg("ai", "Okay, that's time! Thanks so much, give me a moment to put my thoughts together.", { save: false });
+  setBusy(true, "Writing feedback…");
+  clearPersisted();
+  await turn({ kind: "end", image: snapshot() }, { bubbleClass: "ai feedback" });
+  setBusy(false, "Interview finished");
+}
+
+// Hidden "interviewer looks up" turns. PASS replies are never shown.
+async function hiddenTurn(payload) {
+  busy = true; sendBtn.disabled = true; $("glanceDot").classList.add("on");
+  const reply = await turn(payload, { stream: false });
+  $("glanceDot").classList.remove("on");
+  lastInterviewerAt = Date.now();
+  setBusy(false);
+  if (reply && !/^PASS\b/i.test(reply)) { addMsg("ai glance", reply); speak(reply); }
+}
+
+// The interviewer's attention loop: glances at the board, checks in when you go quiet, watches the clock.
+setInterval(async () => {
+  if (!running || busy || document.hidden || listening) return;
+  const now = Date.now(), el = elapsed();
+  const typing = now - lastTypingAt < 8000 || input.value.trim();
+
+  if (el >= LIMIT) return endInterview(true);
+  for (const mark of [30 * 60, 40 * 60]) {
+    if (el >= mark && !current.cues[mark] && !typing) { current.cues[mark] = true; persist(); return hiddenTurn({ kind: "time" }); }
+  }
+  if (typing) return;
+  // Glance when they pause after drawing something new.
+  if (boardVersion !== lastGlancedVersion && now - lastBoardChange > 6000 && now - lastInterviewerAt > 50000) {
+    lastGlancedVersion = boardVersion;
+    return hiddenTurn({ kind: "glance", image: snapshot() });
+  }
+  // Check in after a long silence (no typing, drawing, or messages).
+  const quiet = now - Math.max(lastActivityAt, lastTypingAt, lastInterviewerAt);
+  if (quiet > 150000) {
+    lastActivityAt = now;
+    return hiddenTurn({ kind: "glance", image: snapshot(), quietFor: `${Math.round(quiet / 60000)} minutes` });
+  }
+}, 4000);
+
+// ---- composer ----
+function autoGrow() { input.style.height = "auto"; input.style.height = Math.min(140, input.scrollHeight) + "px"; }
+input.addEventListener("input", () => { lastTypingAt = Date.now(); autoGrow(); });
+input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+sendBtn.onclick = sendMessage;
+$("startBtn").onclick = startInterview;
+$("endBtn").onclick = () => endInterview(false);
+$("newBtn").onclick = () => {
+  if (running && !confirm("Abandon this interview and start a new one?")) return;
+  running = false; ended = false; frozenElapsed = null; current = null; clearPersisted(); setBusy(false);
+  showStart();
+};
+$("ttsBtn").onclick = () => { tts = !tts; localStorage.setItem("sdmi-tts", tts ? "1" : "0"); $("ttsBtn").classList.toggle("on", tts); if (!tts) speechSynthesis?.cancel(); };
+
+// ---- voice in: mic button dictates into the box; hold Space on the board to talk and send ----
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, pttSend = false;
+if (!SR) { $("micBtn").classList.add("hidden"); $("pttHint").classList.add("hidden"); }
+function startListening(autoSend) {
+  if (!SR || !running || rec) return;
+  speechSynthesis?.cancel();               // talking over the interviewer stops them, like real life
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
+  pttSend = autoSend; listening = true;
+  const base = input.value ? input.value.trimEnd() + " " : "";
+  rec.onresult = (e) => { let t = ""; for (const r of e.results) t += r[0].transcript; input.value = base + t; lastTypingAt = Date.now(); autoGrow(); };
+  rec.onend = () => {
+    rec = null; listening = false; $("micBtn").classList.remove("rec"); statusEl.textContent = running ? "In interview" : statusEl.textContent;
+    if (pttSend && input.value.trim()) sendMessage();
+  };
+  rec.onerror = (e) => { if (e.error === "not-allowed") addMsg("error", "⚠︎ Microphone access was blocked.", { save: false }); };
+  rec.start(); $("micBtn").classList.add("rec"); statusEl.textContent = "Listening…";
+}
+function stopListening() { if (rec) rec.stop(); }
+$("micBtn").onclick = () => rec ? stopListening() : startListening(false);
+document.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || e.repeat || ["TEXTAREA", "INPUT", "SELECT"].includes(e.target.tagName)) return;
+  if (!running) return;
+  e.preventDefault(); startListening(true);
+});
+document.addEventListener("keyup", (e) => { if (e.code === "Space" && rec && pttSend) { e.preventDefault(); setTimeout(stopListening, 350); } });
+
+// ---- start screen + history ----
+async function showStart() {
+  $("startOverlay").classList.remove("hidden");
+  const hist = await fetch("/api/history").then(r => r.json()).catch(() => []);
+  const done = hist.filter(h => h.status === "completed");
+  const el = $("pastSummary");
+  if (!done.length) { el.classList.add("hidden"); return; }
+  const last = done[0];
+  el.classList.remove("hidden");
+  el.innerHTML = `<div><strong>${done.length}</strong> past interview${done.length > 1 ? "s" : ""}. Last: <strong>${esc(last.verdict || "—")}</strong> on ${esc(last.question.replace(/^Design /, "").replace(/\.$/, ""))}.</div>` +
+    (last.focus_next ? `<div class="focus">Working on: ${esc(last.focus_next)}</div>` : "") +
+    `<div class="muted">Your interviewer reads these notes, so they'll probe your weak spots and won't repeat questions.</div>`;
+}
+const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+async function openHistory() {
+  $("historyModal").classList.remove("hidden");
+  const list = $("historyList"), detail = $("historyDetail");
+  detail.innerHTML = '<div class="muted">Pick an interview.</div>';
+  const hist = await fetch("/api/history").then(r => r.json());
+  if (!hist.length) { list.innerHTML = '<div class="muted pad">No interviews yet.</div>'; return; }
+  list.innerHTML = "";
+  for (const h of hist) {
+    const b = document.createElement("button");
+    b.className = "hist-item";
+    const date = new Date(h.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    b.innerHTML = `<div class="q">${esc(h.question)}</div><div class="meta">${date} · ${esc(h.interviewer)} · ${h.durationSec ? fmt(h.durationSec) : "—"} · <span class="tag ${h.status}">${esc(h.status === "completed" ? (h.verdict || "done") : h.status)}</span></div>`;
+    b.onclick = async () => {
+      [...list.children].forEach(c => c.classList.remove("active")); b.classList.add("active");
+      const d = await fetch(`/api/history/${h.id}`).then(r => r.json());
+      detail.innerHTML =
+        `<h3>${esc(d.question)}</h3><div class="muted">${new Date(d.startedAt).toLocaleString()} · with ${esc(d.persona.name)}</div>` +
+        (d.hasBoard ? `<img class="board-img" src="/history/${d.id}.png" alt="Final whiteboard">` : "") +
+        (d.feedback ? `<div class="msg feedback">${mdLite(d.feedback)}</div>` : "") +
+        `<details><summary>Transcript (${d.transcript.length} messages)</summary>${d.transcript.map(t => `<p><strong>${t.role === "candidate" ? "You" : esc(d.persona.name)}:</strong> ${esc(t.text)}</p>`).join("")}</details>` +
+        `<button class="btn danger" id="delHist">Delete this interview</button>`;
+      $("delHist").onclick = async () => { if (!confirm("Delete this interview from your history?")) return; await fetch(`/api/history/${h.id}`, { method: "DELETE" }); openHistory(); };
+    };
+    list.appendChild(b);
+  }
+}
+$("historyBtn").onclick = openHistory;
+$("historyClose").onclick = () => $("historyModal").classList.add("hidden");
+$("historyModal").onclick = (e) => { if (e.target.id === "historyModal") $("historyModal").classList.add("hidden"); };
+
+// ---- boot: resume an interview in progress after a refresh or server restart ----
+(async function boot() {
+  try { const b = JSON.parse(localStorage.getItem("sdmi-board") || "[]"); if (Array.isArray(b) && b.length) { shapes = b; render(); } } catch {}
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("sdmi-current") || "null"); } catch {}
+  if (!saved || !saved.id) return showStart();
+
+  current = saved; running = true; ended = false; startedAt = saved.startedAt;
+  lastGlancedVersion = boardVersion; lastActivityAt = lastInterviewerAt = Date.now();
+  $("startOverlay").classList.add("hidden");
+  $("questionLabel").textContent = saved.question; setInterviewer(saved.interviewer);
+  for (const m of saved.messages) addMsg(m.cls, m.text, { save: false });
+
+  const state = await fetch("/api/state").then(r => r.json()).catch(() => ({}));
+  if (state.id === saved.id) { setBusy(false); return; }   // server still has the call open
+  setBusy(true, "Reconnecting…");
+  const reply = await turn({ kind: "resume", id: saved.id, image: snapshot() }, { onMeta: beginLocal });
+  if (reply == null) { running = false; clearPersisted(); setBusy(false); return showStart(); }
+  setBusy(false);
+  speak(reply);
+})();
+</script>
+</body>
+</html>
