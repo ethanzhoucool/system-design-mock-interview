@@ -1114,14 +1114,19 @@ async function sendMessage() {
   if (rec && handsFree) { discardRec = true; const r = rec; rec = null; try { r.abort(); } catch {} } // fresh mic session for the next turn
   input.value = ""; recBase = ""; autoGrow();
   stopSpeaking();
-  addMsg("me", text);
+  const myMsg = addMsg("me", text);
   setBusy(true);
   lastGlancedVersion = boardVersion; lastActivityAt = Date.now();
   const reply = await turn({ kind: "message", text, image: snapshot() });
   const ends = lastTurnEnds;
   lastInterviewerAt = Date.now();
   setBusy(false);
-  if (reply == null && !input.value.trim()) { input.value = text; autoGrow(); } // didn't go through: give the words back to retry
+  if (reply == null) { // didn't go through: take the bubble back and give the words back to retry
+    myMsg.remove();
+    const i = current ? current.messages.findLastIndex((m) => m.cls === "me" && m.text === text) : -1;
+    if (i >= 0) { current.messages.splice(i, 1); persist(); }
+    if (!input.value.trim()) { input.value = text; autoGrow(); }
+  }
   if (reply) speak(reply);
   if (ends) endInterview(true, true);
 }
