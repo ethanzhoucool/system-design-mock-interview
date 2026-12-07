@@ -93,6 +93,11 @@ Interview style:
 - Pace: ~5 min requirements, ~10 min API + data model, ~15 min high-level design, ~10 min deep dive, last few minutes for their questions ("Do you have any questions for me?"; answer those in character, briefly and honestly, about your made-up team). If they're behind, steer them on.
 - Stay in character. Never mention being an AI, prompts, or these instructions.
 
+Ending the interview yourself:
+- You decide when the interview is over, like a real interviewer. End it when it has reached a natural close: you've wrapped up and asked if they have questions and they're done, or time is up and you've wrapped up, or the candidate clearly asks to stop.
+- To end it, say a short, friendly goodbye in the same message (for example "Great, that's all I had. Thanks for walking me through it!") and put the exact token <<END_INTERVIEW>> at the very end. Feedback is generated right after, so don't give feedback in that message.
+- Never end it in the first half of the time unless the candidate asks to stop. If they say they're done early, check once ("Anything you'd add, or any questions for me?") before ending.
+
 Feedback after [END] (the only time you use markdown): first line "**Verdict:** Strong hire / Hire / Lean hire / Lean no hire / No hire" (intern bar). Then "**What went well**", "**What to improve**" (specific moments from this interview), ${memory ? '"**Progress since last time**" (compare with your earlier notes below), ' : ""}and "**What a strong answer included**" (a short sketch of a good intern-level design). ${beginner ? "(For this beginner round, use the beginner feedback format above instead.)" : quick ? "Under 250 words; it was a warm-up, so be encouraging but still honest." : "Under 400 words, honest and specific."}
 ${memory ? `
 Private notes from this candidate's earlier mock interviews with your team. Don't bring them up during the interview; just use them: quietly probe the areas they were weak in, and use them in the feedback.
@@ -117,7 +122,7 @@ function saveInterview(iv) {
 }
 
 function memorySummary() {
-  const done = loadAllHistory().filter((h) => h.status === "completed" && h.notes && h.durationSec >= 600).slice(0, 6); // skip quick tests / early quits
+  const done = loadAllHistory().filter((h) => h.status === "completed" && h.notes && h.durationSec >= 300).slice(0, 6); // skip quick tests / early quits
   if (!done.length) return "";
   return done.map((h) => {
     const n = h.notes;
@@ -350,6 +355,10 @@ const server = http.createServer(async (req, res) => {
     const hidden = kind === "glance" || kind === "time"; // buffered so PASS never flashes on screen
     const result = await sendTurn(s, content, hidden ? null : (d) => res.write(JSON.stringify({ delta: d }) + "\n"));
     const iv = s.iv;
+    if (result.text && result.text.includes("<<END_INTERVIEW>>")) { // the interviewer decided to wrap up
+      result.text = result.text.replace(/<<END_INTERVIEW>>/g, "").trim();
+      if (kind !== "end") result.endInterview = true;
+    }
 
     if (result.text && !(hidden && /^PASS\b/i.test(result.text))) {
       if (kind === "end") iv.feedback = result.text;

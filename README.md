@@ -16,9 +16,10 @@ It needs Node and the `claude` CLI, logged in. There are no npm packages and no 
   - If you've been silent for about 2.5 minutes, it checks in.
   - It watches the clock (at 30 and 40 minutes in a full interview, 9 and 12.5 in a warm-up) and calls time at the end.
   - Hidden "PASS" replies (when it decides to stay quiet) never show up.
-  - Interviewers rotate: Alex, Priya, Marcus and Jenna, each with a slightly different style.
+  - Interviewers rotate: Alex, Priya, Marcus and Jenna, each with a slightly different style and their own voice (pick another from the menu next to the speaker icon).
+  - The interviewer ends the interview when it feels finished (or when you ask to stop), says goodbye, and your feedback starts automatically.
 - **Voice.** Turn on **Hands-free** and just talk. The mic stays on and sends what you said when you pause for about 2 seconds. While the interviewer's reply is being read aloud (speaker icon), the mic is fully off, so it can't hear itself. It comes back on when they finish. With hands-free off, hold **Space** over the board to talk. Voice input uses the browser's speech recognition (Chrome, Edge or Safari).
-- **Memory.** Every interview is saved in `history/`: transcript, final board, feedback, and the interviewer's private notes (strengths, weaknesses, what to drill next). New interviews avoid questions you've already done. The interviewer also gets your last few notes, so they quietly probe your weak spots and add a "Progress since last time" section to the feedback. Interviews under 10 minutes aren't used for memory. Browse or delete past interviews with **History**.
+- **Memory.** Every interview is saved in `history/`: transcript, final board, feedback, and the interviewer's private notes (strengths, weaknesses, what to drill next). New interviews avoid questions you've already done. The interviewer also gets your last few notes, so they quietly probe your weak spots and add a "Progress since last time" section to the feedback. Interviews under 5 minutes aren't used for memory. Browse or delete past interviews with **History**.
 - **Survives refreshes and crashes.** The board and chat are saved in the browser. If the server restarts mid-interview, reloading the page reconnects ("sorry, lost you there for a sec") with the full transcript.
 
 To change the persona, questions or pacing, edit `systemPrompt()`, `QUESTIONS` and `PERSONAS` in `server.js`, and the attention loop (the `setInterval` near the end of `index.html`).

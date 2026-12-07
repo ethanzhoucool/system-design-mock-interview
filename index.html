@@ -110,6 +110,13 @@
   .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
   .icon-btn.on { color: var(--accent); background: var(--accent-soft); }
   .icon-btn svg { width: 18px; height: 18px; }
+  .voice-menu { position: relative; flex: none; }
+  .voice-menu summary { list-style: none; cursor: pointer; }
+  .voice-menu summary::-webkit-details-marker { display: none; }
+  .voice-menu[open] summary { background: var(--surface-2); color: var(--ink); }
+  .voice-panel { position: absolute; right: -40px; top: 42px; z-index: 6; width: 290px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 18px 50px rgb(0 0 0 / .18); }
+  .voice-panel select { margin-bottom: 10px; }
+  .voice-panel p { margin: 12px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
 
   .state { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12.5px; color: var(--ink-3); }
   .state i { width: 7px; height: 7px; border-radius: 999px; background: var(--ink-3); opacity: .5; }
@@ -231,6 +238,17 @@
           <div class="who-role" id="whoRole">Waiting to start</div>
           <div class="state" id="state"><i></i><span id="stateText">Not started</span></div>
         </div>
+        <details class="voice-menu" id="voiceMenu">
+          <summary class="icon-btn" title="Choose the voice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="voice-panel">
+            <label class="label" for="voiceSelect">Voice</label>
+            <select id="voiceSelect"></select>
+            <button class="btn" id="voicePreview">Play a sample</button>
+            <p id="premiumHint">These are basic voices. For natural ones, download a Premium voice: System Settings, Accessibility, Read &amp; Speak (or Spoken Content), System voice, Manage Voices. Try Ava, Zoe, Evan or Nathan (Premium), then restart your browser.</p>
+          </div>
+        </details>
         <button class="icon-btn" id="ttsBtn" title="Read replies aloud">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
         </button>
@@ -668,16 +686,44 @@ function mdLite(s) {
 // Voice
 // =====================================================================
 // Out: speechSynthesis. While it talks, the mic is fully off so it can't hear itself.
-let voice = null, speaking = false, speakToken = 0;
-function pickVoice() {
-  const vs = (window.speechSynthesis?.getVoices() || []).filter((v) => /^en[-_]/i.test(v.lang));
-  for (const re of [/premium/i, /enhanced/i, /Google US English/, /Samantha/, /Daniel/]) { const v = vs.find((v) => re.test(v.name)); if (v) return v; }
-  return vs[0] || null;
+let speaking = false, speakToken = 0;
+// Each interviewer has their own voice: the first one installed from their list wins.
+// Premium / Enhanced voices are free downloads from Apple and sound far more natural.
+const PERSONA_VOICES = {
+  Priya:  { rate: 1.04, pitch: 1.0,  prefs: ["Ava (Premium)", "Zoe (Premium)", "Ava (Enhanced)", "Zoe (Enhanced)", "Google UK English Female", "Samantha", "Tessa", "Karen"] },
+  Jenna:  { rate: 1.06, pitch: 1.05, prefs: ["Zoe (Premium)", "Allison (Enhanced)", "Susan (Enhanced)", "Samantha (Enhanced)", "Karen", "Moira", "Google US English", "Samantha"] },
+  Marcus: { rate: 1.0,  pitch: 0.95, prefs: ["Evan (Premium)", "Nathan (Premium)", "Evan (Enhanced)", "Tom (Enhanced)", "Google UK English Male", "Daniel", "Reed", "Eddy"] },
+  Alex:   { rate: 1.05, pitch: 1.0,  prefs: ["Nathan (Premium)", "Tom (Enhanced)", "Aaron (Enhanced)", "Reed", "Daniel", "Rocko", "Google UK English Male", "Aman"] },
+};
+const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Grandma|Grandpa|Jester|Junior|Organ|Superstar|Ralph|Trinoids|Whisper|Zarvox|Kathy)\b/;
+const englishVoices = () => (window.speechSynthesis?.getVoices() || []).filter((v) => /^en[-_]/i.test(v.lang) && !NOVELTY.test(v.name));
+function matchVoice(v, pref) {
+  if (v.name === pref) return true;
+  const base = pref.replace(/ \(.*$/, ""), q = (pref.match(/\((Premium|Enhanced)\)/) || [])[1];
+  return v.name.startsWith(base) && (q ? v.name.includes(q) : !/Premium|Enhanced/.test(v.name));
 }
-if (window.speechSynthesis) { voice = pickVoice(); speechSynthesis.onvoiceschanged = () => { voice = pickVoice(); }; }
+function voiceFor(name) {
+  const vs = englishVoices(), cfg = PERSONA_VOICES[name] || PERSONA_VOICES.Alex;
+  const chosen = localStorage.getItem("sdmi-voice");
+  const override = chosen && vs.find((v) => v.voiceURI === chosen);
+  if (override) return { voice: override, rate: 1.04, pitch: 1 };
+  for (const p of cfg.prefs) { const v = vs.find((v) => matchVoice(v, p)); if (v) return { voice: v, rate: cfg.rate, pitch: cfg.pitch }; }
+  return { voice: vs[0] || null, rate: cfg.rate, pitch: cfg.pitch };
+}
 
-function speak(text) {
-  if (!tts || !window.speechSynthesis || !text) return;
+function fillVoices() {
+  const sel = $("voiceSelect"); if (!sel) return;
+  const rank = (v) => (/Premium/.test(v.name) ? 0 : /Enhanced/.test(v.name) ? 1 : /^Google/.test(v.name) ? 2 : 3);
+  const vs = englishVoices().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const chosen = localStorage.getItem("sdmi-voice") || "";
+  sel.innerHTML = `<option value="">Each interviewer's own voice</option>` + vs.map((v) => `<option value="${esc(v.voiceURI)}">${esc(v.name.replace(/ \(English \((United States|US)\)\)/, " (US)").replace(/ \(English \((United Kingdom|UK)\)\)/, " (UK)"))}</option>`).join("");
+  sel.value = vs.some((v) => v.voiceURI === chosen) ? chosen : "";
+  $("premiumHint").classList.toggle("hidden", vs.some((v) => /Premium|Enhanced/.test(v.name)));
+}
+if (window.speechSynthesis) { fillVoices(); speechSynthesis.onvoiceschanged = fillVoices; }
+
+function speak(text, { force = false } = {}) {
+  if ((!tts && !force) || !window.speechSynthesis || !text) return;
   if (pttHeld) return; // they're mid push-to-talk; the reply is on screen, don't cut their mic
   speechSynthesis.cancel();
   const token = ++speakToken;
@@ -686,10 +732,11 @@ function speak(text) {
   renderState();
   // Chrome cuts long utterances off, so speak sentence by sentence.
   const parts = text.replace(/\*\*/g, "").match(/[^.!?]+[.!?]*\s*/g) || [text];
+  const cfg = voiceFor(current && current.interviewer);
   parts.forEach((p) => {
     const u = new SpeechSynthesisUtterance(p.trim());
-    if (voice) u.voice = voice;
-    u.rate = 1.05;
+    if (cfg.voice) { u.voice = cfg.voice; u.lang = cfg.voice.lang; }
+    u.rate = cfg.rate; u.pitch = cfg.pitch;
     speechSynthesis.speak(u);
   });
   // Poll instead of trusting onend (it doesn't always fire).
@@ -800,8 +847,11 @@ document.addEventListener("keyup", (e) => {
 // =====================================================================
 // Talking to the server
 // =====================================================================
+let lastTurnEnds = false;  // set when the interviewer decides the interview is over
+const stripEnd = (t) => t.replace(/<<END_INTERVIEW>>/g, "").replace(/<{1,2}[A-Z_]*>?$/, "").trimEnd();
 async function turn(payload, { bubbleClass = "ai", stream = true, onMeta } = {}) {
   let bubble = stream ? typingBubble() : null, text = "";
+  lastTurnEnds = false;
   try {
     const res = await fetch("/api/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
@@ -817,12 +867,12 @@ async function turn(payload, { bubbleClass = "ai", stream = true, onMeta } = {})
         if (!line.trim()) continue;
         const ev = JSON.parse(line);
         if (ev.meta) onMeta && onMeta(ev.meta);
-        else if (ev.delta != null && bubble) { text += ev.delta; bubble.className = "msg " + bubbleClass; bubble.textContent = text; messagesEl.scrollTop = messagesEl.scrollHeight; }
+        else if (ev.delta != null && bubble) { text += ev.delta; bubble.className = "msg " + bubbleClass; bubble.textContent = stripEnd(text); messagesEl.scrollTop = messagesEl.scrollHeight; }
         else if (ev.error) throw new Error(ev.error);
-        else if (ev.text != null) final = ev.text;
+        else if (ev.text != null) { final = ev.text; lastTurnEnds = !!ev.endInterview; }
       }
     }
-    final = (final ?? text).trim();
+    final = stripEnd(final ?? text).trim();
     if (bubble) bubble.remove();
     if (stream && final) addMsg(bubbleClass, final);
     return final;
@@ -874,12 +924,14 @@ async function sendMessage() {
   setBusy(true);
   lastGlancedVersion = boardVersion; lastActivityAt = Date.now();
   const reply = await turn({ kind: "message", text, image: snapshot() });
+  const ends = lastTurnEnds;
   lastInterviewerAt = Date.now();
   setBusy(false);
   if (reply) speak(reply);
+  if (ends) endInterview(true, true);
 }
 
-async function endInterview(auto = false) {
+async function endInterview(auto = false, byInterviewer = false) {
   if (!running || busy) return;
   if (!auto && !confirm("End the interview and get feedback?")) return;
   frozenElapsed = elapsed();
@@ -887,8 +939,9 @@ async function endInterview(auto = false) {
   const lastWords = input.value.trim(); // a sentence cut off by the clock still counts
   if (lastWords) { addMsg("me", lastWords); input.value = ""; autoGrow(); }
   running = false; ended = true;
-  stopSpeaking();
-  if (auto) addMsg("ai", "Okay, that's time. Thanks! Give me a minute to write up my thoughts.", { save: false });
+  if (!byInterviewer) stopSpeaking(); // let their goodbye finish playing
+  if (byInterviewer) addMsg("system", "Your interviewer wrapped up. Writing your feedback.", { save: false });
+  else if (auto) addMsg("ai", "Okay, that's time. Thanks! Give me a minute to write up my thoughts.", { save: false });
   setBusy(true);
   const fb = await turn({ kind: "end", text: lastWords, image: snapshot() }, { bubbleClass: "ai feedback" });
   if (fb == null) { // keep the interview so they can retry or reload to reconnect
@@ -906,10 +959,12 @@ async function endInterview(auto = false) {
 async function hiddenTurn(payload) {
   glancing = true; setBusy(true); $("glanceDot").classList.add("on");
   const reply = await turn(payload, { stream: false });
+  const ends = lastTurnEnds;
   $("glanceDot").classList.remove("on"); glancing = false;
   lastInterviewerAt = Date.now();
   setBusy(false);
-  if (reply && !/^PASS\b/i.test(reply)) { addMsg("ai glance-msg", reply); speak(reply); }
+  if (reply && !/^PASS\b/i.test(reply)) { addMsg(payload.kind === "time" ? "ai" : "ai glance-msg", reply); speak(reply); }
+  if (ends) endInterview(true, true);
 }
 
 // The interviewer's attention loop: glances at the board, checks in when you go quiet, watches the clock.
@@ -954,6 +1009,13 @@ $("newBtn").onclick = () => {
   running = false; ended = false; frozenElapsed = null; current = null; clearPersisted(); setBusy(false);
   showStart();
 };
+$("voiceSelect").onchange = (e) => { localStorage.setItem("sdmi-voice", e.target.value); previewVoice(); };
+$("voicePreview").onclick = previewVoice;
+function previewVoice() {
+  const name = (current && current.interviewer) || "your interviewer";
+  speak(`Hi, I'm ${name}. Thanks for joining. Let's start with a few questions about what we're building.`, { force: true });
+}
+document.addEventListener("click", (e) => { if (!$("voiceMenu").contains(e.target)) $("voiceMenu").open = false; });
 $("ttsBtn").onclick = () => {
   tts = !tts; localStorage.setItem("sdmi-tts", tts ? "1" : "0");
   $("ttsBtn").classList.toggle("on", tts);
