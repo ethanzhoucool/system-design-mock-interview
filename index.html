@@ -906,10 +906,10 @@ let speaking = false, speakToken = 0;
 const PERSONA_VOICES = {
   Priya:  { rate: 1.12, pitch: 1.0,  prefs: ["Ava (Premium)", "Zoe (Premium)", "Ava (Enhanced)", "Zoe (Enhanced)", "Samantha", "Tessa", "Karen"] },
   Jenna:  { rate: 1.14, pitch: 1.05, prefs: ["Zoe (Premium)", "Allison (Enhanced)", "Susan (Enhanced)", "Samantha (Enhanced)", "Karen", "Moira", "Samantha"] },
-  Marcus: { rate: 1.08, pitch: 0.95, prefs: ["Evan (Premium)", "Nathan (Premium)", "Evan (Enhanced)", "Tom (Enhanced)", "Daniel", "Reed"] },
+  Marcus: { rate: 1.08, pitch: 0.95, prefs: ["Evan (Premium)", "Nathan (Premium)", "Evan (Enhanced)", "Tom (Enhanced)", "Daniel"] },
   Alex:   { rate: 1.12, pitch: 1.0,  prefs: ["Nathan (Premium)", "Evan (Enhanced)", "Tom (Enhanced)", "Aaron", "Rishi", "Daniel", "Aman"] },
 };
-const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Grandma|Grandpa|Jester|Junior|Organ|Superstar|Ralph|Trinoids|Whisper|Zarvox|Kathy|Eddy)\b/;
+const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Grandma|Grandpa|Jester|Junior|Organ|Superstar|Ralph|Trinoids|Whisper|Zarvox|Kathy|Eddy|Flo|Reed|Rocko|Sandy|Shelley)\b/;
 const englishVoices = () => (window.speechSynthesis?.getVoices() || []).filter((v) => /^en[-_]/i.test(v.lang) && !NOVELTY.test(v.name));
 function matchVoice(v, pref) {
   if (v.name === pref) return true;
